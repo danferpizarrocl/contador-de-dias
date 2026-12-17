@@ -81,7 +81,10 @@ function ymd(a,b){let [y,m,d]=a.split('-').map(Number);const [Y,M,Dd]=b.split('-
  if(at(months)>b)months--;const r=diff(at(months),b),yy=Math.floor(months/12),mm=months%12,o=[];
  if(yy)o.push(yy+(yy==1?' año':' años'));if(mm)o.push(mm+(mm==1?' mes':' meses'));if(r||!o.length)o.push(dias(r));return o.join(', ')}
 const bg=it=>it.photo?`background-image:linear-gradient(#0006,#0006),url(${it.photo});background-position:${it.px??50}% ${it.py??50}%`:'';
-const card=(it,tagName='button')=>{const v=view(it);return`<${tagName} class="c" style="${esc(bg(it))}" data-id="${esc(it.id)}"><div class="m">${esc(it.name)}</div><div class="n">${v.up?(v.n?'Faltan '+dias(v.n):'Es hoy'):dias(v.n)}</div>${v.sub?`<i></i><div class="s">${esc(v.sub)}</div>`:''}</${tagName}>`};
+const SZ={h:230,sn:19,sd:38,ss:13};
+const szOf=it=>{const o={...SZ};for(const k in SZ){const n=+it?.sz?.[k];if(n>0&&n<1000)o[k]=n}return o};
+const cardIn=(it,z,n,sub,up)=>`${it.name?`<div class="m" style="font-size:${z.sn}px">${esc(it.name)}</div>`:''}<div class="n" style="font-size:${z.sd}px">${n}</div>${sub?`${it.name?'<i></i>':''}<div class="s" style="font-size:${z.ss}px">${esc(sub)}</div>`:''}`;
+const card=(it,tagName='button')=>{const v=view(it),z=szOf(it);return`<${tagName} class="c" style="${esc(bg(it))};min-height:${z.h}px" data-id="${esc(it.id)}">${cardIn(it,z,v.up?(v.n?'Faltan '+dias(v.n):'Es hoy'):dias(v.n),v.sub)}</${tagName}>`};
 const sec=(i,t,b)=>`<div class="k"><div class="h">${i}${t}</div><div class="p">${b}</div></div>`;
 const gcal=(title,date)=>`<a class="b g" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${date.replace(/-/g,'')}/${add(date,1).replace(/-/g,'')}">Agregar a Google Calendar</a>`;
 
@@ -107,7 +110,7 @@ function homeView(){const l=document.documentElement.dataset.t=='l';
  backupUI()}
 
 let F;
-function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.px??50,py:it?.py??50};
+function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.px??50,py:it?.py??50,sz:szOf(it)};
  const c=it?.cycles?.[it.cycles.length-1]||{};
  app.innerHTML=head(it?'Editar contador':'Nuevo contador')+`
  <div class="k"><div class="h">${I.tr}¿Qué quieres hacer?</div>
@@ -115,9 +118,13 @@ function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.p
   <button class="opt" data-type="run"><b>Solo avanzar</b><small>Ver cuántos días llevas o faltan. Ej: skin, un hábito, un cumpleaños</small></button></div>
  <div class="k"><div class="h">${I.img}Imagen</div><div class="c" id="prev" style="margin:0;width:100%"></div>
   <div class="row"><button data-a="gal">Galería</button><button data-a="cam">Cámara</button><button data-a="nophoto">Quitar</button></div>
-  <label>Encuadre horizontal<input type="range" id="px" value="${F.px}"></label><label>Encuadre vertical<input type="range" id="py" value="${F.py}"></label></div>
+  <label>Encuadre horizontal<input type="range" id="px" value="${F.px}"></label><label>Encuadre vertical<input type="range" id="py" value="${F.py}"></label>
+  <label>Alto de la tarjeta<input type="range" data-sz="h" min="150" max="400" value="${F.sz.h}"></label>
+  <label>Tamaño del nombre<input type="range" data-sz="sn" min="12" max="44" value="${F.sz.sn}"></label>
+  <label>Tamaño de los días<input type="range" data-sz="sd" min="20" max="80" value="${F.sz.sd}"></label>
+  <label>Tamaño del texto de abajo<input type="range" data-sz="ss" min="10" max="30" value="${F.sz.ss}"></label></div>
  <div class="k"><div class="h">${I.edit}Datos</div>
-  <label>Nombre<input id="name" value="${esc(it?.name||'')}" placeholder="Ej: Avena"></label>
+  <label>Nombre (opcional)<input id="name" value="${esc(it?.name||'')}" placeholder="Ej: Avena"></label>
   <label><span id="ldate"></span><input type="date" id="date" value="${esc((it?.type=='cmp'?c.start:it?.date)||today())}"></label>
   <label>Categoría<select id="cat">${CATS.map(x=>`<option ${x==(it?.cat||CATS[0])?'selected':''}>${x}</option>`).join('')}</select></label>
   <label>Descripción (opcional)<textarea id="desc" rows="2">${esc(it?.desc||'')}</textarea></label>
@@ -129,11 +136,11 @@ function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.p
  paintForm()}
 function paintForm(){document.querySelectorAll('[data-type]').forEach(b=>b.classList.toggle('on',b.dataset.type==F.type));
  $('#cmpf').hidden=F.type!='cmp';$('#lrep').hidden=F.type!='run';$('#ldate').textContent=F.type=='cmp'?'Fecha de inicio':'Fecha';
- const p=$('#prev');p.style.cssText='margin:0;width:100%;'+bg(F);p.textContent=F.photo?'':'Sin imagen'}
+ const p=$('#prev'),z=F.sz;p.style.cssText='margin:0;width:100%;min-height:'+z.h+'px;'+bg(F);p.innerHTML=cardIn({name:$('#name')?.value.trim()},z,'66 días','Texto de ejemplo')}
 async function saveForm(){const name=$('#name').value.trim(),date=$('#date').value;
- if(!name)return alert('Ponle un nombre al contador.');if(!date)return alert('Elige una fecha.');
+ if(!date)return alert('Elige una fecha.');
  const old=items.find(x=>x.id==F.id),it=old?structuredClone(old):{id:crypto.randomUUID(),cycles:[]};
- Object.assign(it,{name,type:F.type,photo:F.photo,px:F.px,py:F.py,cat:$('#cat').value,desc:$('#desc').value.trim()});
+ Object.assign(it,{name,sz:{...F.sz},type:F.type,photo:F.photo,px:F.px,py:F.py,cat:$('#cat').value,desc:$('#desc').value.trim()});
  if(F.type=='cmp'){const d={start:date,qty:+$('#qty').value||0,unit:$('#unit').value,price:+$('#price').value||0},prev=it.cycles[it.cycles.length-2];
   if(prev&&date<prev.end)return alert('La fecha de inicio no puede ser anterior al término del ciclo pasado ('+fd(prev.end)+').');
   if(it.cycles.length)Object.assign(it.cycles[it.cycles.length-1],d);else it.cycles.push({...d,away:[]});
@@ -222,7 +229,7 @@ function valid(x){return x&&typeof x.id=='string'&&typeof x.name=='string'&&(x.p
 async function importar(f){if(!f)return;let d;try{d=JSON.parse(await f.text())}catch{return alert('Ese archivo no es un respaldo válido.')}
  if(d?.app!='contador-de-dias'||!Array.isArray(d.items)||!d.items.every(valid))return alert('Ese archivo no es un respaldo válido.');
  if(items.length&&!confirm(`Esto reemplaza tus ${items.length} contadores actuales por los ${d.items.length} del respaldo. ¿Continuar?`))return;
- const clean=d.items.map(x=>({...x,px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
+ const clean=d.items.map(x=>({...x,sz:szOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
  try{await write(s=>{s.clear();clean.forEach(x=>s.put(x))})}catch(e){return alert('No se pudo importar: '+e)}
  items=clean;setPend(0);alert('Respaldo importado.');history.back()}
 
@@ -254,7 +261,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'export':return exportar();
   case'import':return $('#fImp').click();}
 });
-document.addEventListener('input',e=>{const t=e.target;if(t.id=='px'||t.id=='py'){F[t.id]=+t.value;paintForm()}if(['d1','d2','dx'].includes(t.id))calcTools()});
+document.addEventListener('input',e=>{const t=e.target;if(t.id=='px'||t.id=='py'){F[t.id]=+t.value;paintForm()}if(t.dataset.sz){F.sz[t.dataset.sz]=+t.value;paintForm()}if(t.id=='name'&&F)paintForm();if(['d1','d2','dx'].includes(t.id))calcTools()});
 for(const id of['fGal','fCam'])$('#'+id).onchange=e=>{readPhoto(e.target.files[0]);e.target.value=''};
 $('#fImp').onchange=e=>{importar(e.target.files[0]);e.target.value=''};
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
