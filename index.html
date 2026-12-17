@@ -35,6 +35,12 @@ input,select,textarea{width:100%;background:var(--in);border:1px solid var(--lin
 .v{border:2px solid var(--vc)}.v b.t{display:block;font-size:18px;color:var(--vc);margin-bottom:6px}
 .bars{display:flex;gap:8px;align-items:flex-end;height:190px;overflow-x:auto}.bars div{flex:1;min-width:58px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;font-size:12px}.bars u{width:80%;max-width:56px;border-radius:7px 7px 0 0;background:#8d8d8d}.bars u.a{background:var(--red)}
 .ab{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+[aria-label=Respaldo]{position:relative}
+.dot{position:absolute;top:6px;right:5px;width:13px;height:13px;border-radius:50%;background:#f44336;border:2px solid var(--bar)}
+.av,.okm{position:fixed;left:14px;right:14px;bottom:100px;max-width:612px;margin:auto;border-radius:16px;z-index:10;box-shadow:0 8px 28px #000a}
+.av{background:#fff;color:#222;padding:18px;border-left:6px solid #d93025}.av b{font-size:17px}.av div{font-size:14px;color:#555;margin-top:6px;line-height:1.45}
+.av p{display:flex;gap:10px;margin-top:14px}.av button{flex:1;padding:12px;border:0;border-radius:12px;background:#e6e6e6;color:#222;font:inherit;font-size:15px}.av .go{flex:1.3;background:#d93025;color:#fff;font-weight:500}
+.okm{background:#2f6b18;color:#fff;padding:16px;text-align:center;font-size:16px}
 [hidden]{display:none!important}
 #splash{position:fixed;inset:0;z-index:999;background:#e4f3d5;color:#2f4a1c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .4s ease}
 #splash.out{opacity:0;pointer-events:none}

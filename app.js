@@ -37,7 +37,14 @@ let db, items=[];
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function open(){const r=indexedDB.open('contador-de-dias',1);r.onupgradeneeded=()=>r.result.createObjectStore('c',{keyPath:'id'});db=await req(r);items=await req(db.transaction('c').objectStore('c').getAll())}
 function write(fn){return new Promise((ok,no)=>{const t=db.transaction('c','readwrite');fn(t.objectStore('c'));t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)})}
-async function save(it){try{await write(s=>s.put(it))}catch(e){alert('No se pudo guardar: '+e);throw e}const i=items.findIndex(x=>x.id==it.id);if(i<0)items.push(it);else items[i]=it}
+let later=false;
+function pend(){try{return +localStorage.getItem('contador-cambios')||0}catch{return 0}}
+function setPend(n){try{localStorage.setItem('contador-cambios',n)}catch{}}
+function backupUI(){const n=pend();if(!n)return;
+ app.querySelector('[aria-label=Respaldo]').insertAdjacentHTML('beforeend','<span class="dot"></span>');
+ if(!later)app.insertAdjacentHTML('beforeend',`<div class="av" role="status"><b>Tienes ${n==1?'1 cambio':n+' cambios'} sin respaldar</b><div>Exporta para asegurar tus contadores y sus fotos.</div><p><button data-a="later">Después</button><button class="go" data-a="export">Exportar ahora</button></p></div>`)}
+function okMsg(t){const e=document.createElement('div');e.className='okm';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2500)}
+async function save(it){try{await write(s=>s.put(it))}catch(e){alert('No se pudo guardar: '+e);throw e}const i=items.findIndex(x=>x.id==it.id);if(i<0)items.push(it);else items[i]=it;setPend(pend()+1)}
 
 // ---- cálculos
 function cyc(c){const end=c.end||today(),total=Math.max(0,diff(c.start,end)),away=Math.min(total,(c.away||[]).reduce((a,x)=>a+x.days,0));return{...c,total,away,home:total-away}}
@@ -96,7 +103,8 @@ function homeView(){const l=document.documentElement.dataset.t=='l';
  <div class="tabs"><button data-tab="ant" class="${tab=='ant'?'on':''}">ANTERIORES</button><button data-tab="pro" class="${tab=='pro'?'on':''}">PRÓXIMOS</button></div>
  <div class="chips">${['Todos',...CATS].map(c=>`<button data-cat="${c}" class="${c==cat?'on':''}">${c}</button>`).join('')}</div>
  ${list.map(x=>card(x.it)).join('')||'<p class="p mut" style="text-align:center;padding:50px 30px">No hay contadores aquí.<br>Toca + para crear uno.</p>'}
- <button class="fab" data-a="new" aria-label="Nuevo contador">+</button>`}
+ <button class="fab" data-a="new" aria-label="Nuevo contador">+</button>`;
+ backupUI()}
 
 let F;
 function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.px??50,py:it?.py??50};
@@ -207,7 +215,7 @@ function tools(){const t=today();
  <div class="k"><div class="h">${I.cloud}Respaldo</div><div class="p mut">Incluye contadores, fotos e historial.</div><button class="b" data-a="export">Exportar respaldo</button><button class="b g" data-a="import">Importar respaldo</button></div>`;
  calcTools()}
 function calcTools(){const a=$('#d1').value,b=$('#d2').value,x=parseInt($('#dx').value);$('#r1').textContent=a&&b?dias(Math.abs(diff(a,b))):'';$('#r2').textContent=Math.abs(x)<1e5?fd(add(today(),x)):''}
-function exportar(){const u=URL.createObjectURL(new Blob([JSON.stringify({app:'contador-de-dias',version:APP_VERSION,items})],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='respaldo-contador-de-dias-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+function exportar(){const u=URL.createObjectURL(new Blob([JSON.stringify({app:'contador-de-dias',version:APP_VERSION,items})],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='respaldo-contador-de-dias-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);setPend(0);okMsg('✓ Respaldo exportado');render()}
 const okDate=s=>typeof s=='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(D(s));
 function valid(x){return x&&typeof x.id=='string'&&typeof x.name=='string'&&(x.photo===''||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.photo))
  &&(x.type=='run'?okDate(x.date)&&x.rep in REP&&(x.tries||[]).every(t=>okDate(t.start)&&okDate(t.end)):x.type=='cmp'&&Array.isArray(x.cycles)&&x.cycles.length&&x.cycles.every(c=>okDate(c.start)&&(!c.end||okDate(c.end))&&c.unit in UNITS&&(c.away||[]).every(w=>Number.isFinite(w.days)&&typeof w.kind=='string')))}
@@ -216,7 +224,7 @@ async function importar(f){if(!f)return;let d;try{d=JSON.parse(await f.text())}c
  if(items.length&&!confirm(`Esto reemplaza tus ${items.length} contadores actuales por los ${d.items.length} del respaldo. ¿Continuar?`))return;
  const clean=d.items.map(x=>({...x,px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
  try{await write(s=>{s.clear();clean.forEach(x=>s.put(x))})}catch(e){return alert('No se pudo importar: '+e)}
- items=clean;alert('Respaldo importado.');history.back()}
+ items=clean;setPend(0);alert('Respaldo importado.');history.back()}
 
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],[data-id],[data-tab],[data-cat],[data-type],[data-away],[data-unaway]');if(!el)return;
  const d=el.dataset,it=items.find(x=>x.id==location.hash.split('/')[1]);
@@ -238,10 +246,11 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'nophoto':F.photo='';return paintForm();
   case'save':return saveForm();
   case'edit':return go('editar/'+it.id);
-  case'del':if(confirm(`¿Eliminar "${it.name}" con todo su historial? No se puede deshacer.`)){await write(s=>s.delete(it.id));items=items.filter(x=>x.id!=it.id);go('')}return;
+  case'del':if(confirm(`¿Eliminar "${it.name}" con todo su historial? No se puede deshacer.`)){await write(s=>s.delete(it.id));items=items.filter(x=>x.id!=it.id);setPend(pend()+1);go('')}return;
   case'close':if(parts(it).cur.start>today())return alert('Este ciclo todavía no parte.');return go('cerrar/'+it.id);
   case'doclose':return doClose(it);
   case'cut':if(confirm('¿Se cortó la racha? Se guarda este intento y el contador parte de cero hoy.')){const c=structuredClone(it);(c.tries=c.tries||[]).push({start:c.date,end:today()});c.date=today();await save(c);render()}return;
+  case'later':later=true;return render();
   case'export':return exportar();
   case'import':return $('#fImp').click();}
 });
