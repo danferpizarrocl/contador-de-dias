@@ -29,7 +29,7 @@ img:ic('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" 
 edit:ic('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'),
 del:ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>')};
 const CATS=['Alimentación','Casa','Personal','Otros'];
-const UNITS={kg:{d:'kilo',sub:'g',f:1000},g:{d:'gramo',sub:'g',f:1,k:.001,base:'kg'},L:{d:'litro',sub:'ml',f:1000},un:{d:'unidad',sub:'un',f:1}};
+const UNITS={kg:{d:'kilo',sub:'g',f:1000},g:{d:'gramo',sub:'g',f:1,k:.001,base:'kg'},L:{d:'litro',sub:'ml',f:1000},ml:{d:'mililitro',sub:'ml',f:1,k:.001,base:'L'},un:{d:'unidad',sub:'un',f:1}};
 const REP={no:'Sin recordatorio',sem:'Semanal',mes:'Mensual',ano:'Anual'};
 
 // ---- almacenamiento (IndexedDB)
@@ -149,7 +149,7 @@ function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.p
   <label>Descripción (opcional)<textarea id="desc" rows="2">${esc(it?.desc||'')}</textarea></label>
   <label id="lrep">Repetición<select id="rep">${Object.entries(REP).map(([k,v])=>`<option value="${k}" ${k==(it?.rep||'no')?'selected':''}>${v}</option>`).join('')}</select></label>
   <div id="cmpf"><label>Cantidad (opcional)<input id="qty" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}" placeholder="Ej: 2"></label>
-  <label>Unidad<select id="unit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==(c.unit||'kg')?'selected':''}>${v}</option>`).join('')}</select></label>
+  <label>Unidad<select id="unit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==(c.unit||'kg')?'selected':''}>${v}</option>`).join('')}</select></label>
   <label>Precio total en pesos (opcional)<input id="price" type="number" inputmode="numeric" min="0" value="${c.price||''}" placeholder="Ej: 2400"></label></div>
  </div><button class="b" data-a="save">Guardar</button>`;
  paintForm()}
@@ -226,7 +226,7 @@ function closeForm(it){const c=it.cycles[it.cycles.length-1];
  app.innerHTML=head('Se acabó: '+it.name)+`<div class="k"><div class="h">${I.cal}Cerrar este ciclo</div><label>¿Qué día se acabó?<input type="date" id="end" value="${today()}" min="${c.start}" max="${today()}"></label></div>
  <div class="k"><div class="h">${I.tag}El nuevo</div><label>Fecha de inicio<input type="date" id="nstart" value="${today()}"></label>
  <label>Cantidad (opcional)<input id="nqty" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}"></label>
- <label>Unidad<select id="nunit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==c.unit?'selected':''}>${v}</option>`).join('')}</select></label>
+ <label>Unidad<select id="nunit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==c.unit?'selected':''}>${v}</option>`).join('')}</select></label>
  <label>Precio total en pesos (opcional)<input id="nprice" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label></div>
  <button class="b" data-a="doclose">Guardar y empezar otro</button>`}
 async function doClose(it){const e=$('#end').value,s=$('#nstart').value,n=structuredClone(it),c=n.cycles[n.cycles.length-1];
