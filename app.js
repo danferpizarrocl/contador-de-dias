@@ -135,7 +135,8 @@ function form(it){NXT=false;F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'
  <div class="k"><div class="h">${I.tr}¿Qué quieres hacer?</div>
   <button class="opt" data-type="cmp"><b>Comparar con el anterior</b><small>Algo que se acaba y vuelves a empezar. Ej: avena, gas, arroz</small></button>
   <button class="opt" data-type="run"><b>Solo avanzar</b><small>Ver cuántos días llevas o faltan. Ej: skin, un hábito, un cumpleaños</small></button></div>
- <div class="k"><div class="h">${I.img}Imagen</div><div class="c" id="prev" style="margin:0;width:100%"></div>
+ <div class="pvw"><div class="c" id="prev" style="margin:0;width:100%"></div></div>
+ <div class="k"><div class="h">${I.img}Imagen</div>
   <div class="row"><button data-a="gal">Galería</button><button data-a="cam">Cámara</button><button data-a="rot">Girar</button><button data-a="nophoto">Quitar</button></div>
   <label>Encuadre horizontal<input type="range" id="px" value="${F.px}"></label><label>Encuadre vertical<input type="range" id="py" value="${F.py}"></label>
   <label>Acercar<input type="range" id="zm" min="100" max="300" step="5" value="${F.zm}"></label>
@@ -169,6 +170,7 @@ function form(it){NXT=false;F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'
  paintForm()}
 function paintForm(){document.querySelectorAll('[data-type]').forEach(b=>b.classList.toggle('on',b.dataset.type==F.type));
  $('#cmpf').hidden=F.type!='cmp';if($('#donef'))$('#donef').hidden=!$('#done').checked;$('#lrep').hidden=F.type!='run';$('#ldate').textContent=F.type=='cmp'?'Fecha de inicio':'Fecha';
+ const w=document.querySelector('.pvw');if(w){const tb=document.querySelector('.top')?.offsetHeight||56;w.style.top=tb+'px';w.dataset.tb=tb;stick()}
  const p=$('#prev'),z=F.sz;p.style.cssText='margin:0;width:100%;min-height:'+z.h+'px;'+bg(F)+';'+tx(F);p.innerHTML=cardIn({name:$('#name')?.value.trim()},z,'66 días','Texto de ejemplo')}
 async function saveForm(){const name=$('#name').value.trim(),date=$('#date').value;
  if(!date)return alert('Elige una fecha.');
@@ -370,6 +372,8 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'export':return exportar();
   case'import':return $('#fImp').click();}
 });
+function stick(){const w=document.querySelector('.pvw');if(!w)return;w.classList.toggle('s',w.getBoundingClientRect().top<=(+w.dataset.tb||56)+1)}
+addEventListener('scroll',stick,{passive:true});
 document.addEventListener('change',e=>{const t=e.target;if(t.id=='unit'&&!NXT&&$('#nu'))$('#nu').value=t.value;if(t.id=='nu')NXT=true;
  if(t.id=='done'&&t.checked&&!NXT&&$('#nu')){$('#nq').value=$('#qty').value;$('#nu').value=$('#unit').value;$('#np').value=$('#price').value}
  if(t.id=='done')paintForm();if(t.id=='chg'){$('#end').disabled=!t.checked;$('#nstart').disabled=!t.checked}});
