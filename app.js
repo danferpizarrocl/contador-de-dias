@@ -118,8 +118,6 @@ function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.p
   <button class="opt" data-type="run"><b>Solo avanzar</b><small>Ver cuántos días llevas o faltan. Ej: skin, un hábito, un cumpleaños</small></button></div>
  <div class="k"><div class="h">${I.img}Imagen</div><div class="c" id="prev" style="margin:0;width:100%"></div>
   <div class="row"><button data-a="gal">Galería</button><button data-a="cam">Cámara</button><button data-a="nophoto">Quitar</button></div>
-  <button class="b" data-a="bsopen" style="margin:10px 0 0;width:100%">Buscar imagen</button>
-  <button class="b g" data-a="google" style="margin:10px 0 0;width:100%">Buscar en Google</button>
   <label>Encuadre horizontal<input type="range" id="px" value="${F.px}"></label><label>Encuadre vertical<input type="range" id="py" value="${F.py}"></label>
   <label>Alto de la tarjeta<input type="range" data-sz="h" min="150" max="400" value="${F.sz.h}"></label>
   <label>Tamaño del nombre<input type="range" data-sz="sn" min="12" max="44" value="${F.sz.sn}"></label>
@@ -150,25 +148,6 @@ async function saveForm(){const name=$('#name').value.trim(),date=$('#date').val
  else{it.date=date;it.rep=$('#rep').value}
  it.tries=it.tries||[];
  await save(it);history.replaceState(null,'','#');go('ver/'+it.id);render()}
-let BR=[];
-const jget=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
-async function bsSearch(q){const g=$('#bsg'),m=$('#bsm');BR=[];g.innerHTML='';m.textContent='Buscando…';
- const [ov,wk]=await Promise.allSettled([
-  jget('https://api.openverse.org/v1/images/?page_size=20&q='+encodeURIComponent(q)).then(d=>(d.results||[]).map(x=>({th:x.thumbnail||x.url,full:x.url,src:'Openverse'}))),
-  jget('https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url&iiurlwidth=800&format=json&origin=*&gsrsearch='+encodeURIComponent(q)).then(d=>Object.values(d.query?.pages||{}).map(p=>p.imageinfo?.[0]).filter(i=>i&&/\.(jpe?g|png|webp)$/i.test(i.url)).map(i=>({th:i.thumburl||i.url,full:i.url,src:'Wikimedia'})))]);
- if(ov.status=='rejected'&&wk.status=='rejected')return m.textContent='No se pudo buscar. Revisa tu conexión.';
- const a=ov.value||[],b=wk.value||[];BR=[];for(let i=0;i<Math.max(a.length,b.length);i++){if(a[i])BR.push(a[i]);if(b[i])BR.push(b[i])}
- m.textContent=BR.length?'Toca una imagen para verla.':'Sin resultados. Prueba con otra palabra.';
- g.innerHTML=BR.map((x,i)=>`<button data-a="bsel" data-i="${i}" aria-label="Imagen ${i+1}"><img src="${esc(x.th)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>`).join('')}
-function bsOpen(){const o=document.createElement('div');o.id='bs';
- o.innerHTML=`<div class="top"><button class="ib" data-a="bsclose" aria-label="Cerrar">${I.back||'←'}</button><div class="ti">Buscar imagen</div></div>
- <div class="k"><label>¿Qué buscas?<input id="bq" value="${esc($('#name').value.trim())}" placeholder="Ej: avena"></label><button class="b" data-a="bsgo" style="margin:12px 0 0;width:100%">Buscar</button><p class="p mut" id="bsm" style="margin-top:10px;font-size:13px"></p></div>
- <div id="bsg"></div><div id="bsv" hidden></div>`;document.body.appendChild(o);document.body.style.overflow='hidden';
- if($('#bq').value)bsSearch($('#bq').value.trim())}
-function bsClose(){$('#bs')?.remove();document.body.style.overflow=''}
-async function bsPick(i){const x=BR[i],m=$('#bsm');m.textContent='Guardando imagen…';
- for(const u of [x.th,x.full]){try{const r=await fetch(u);if(!r.ok)continue;const bl=await r.blob();if(!/^image\//.test(bl.type))continue;await new Promise((ok,no)=>{const im=new Image(),url=URL.createObjectURL(bl);im.onload=()=>{const k=Math.min(1,1100/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);F.photo=cv.toDataURL('image/jpeg',.8);URL.revokeObjectURL(url);ok()};im.onerror=no;im.src=url});paintForm();return bsClose()}catch{}}
- $('#bsv').hidden=true;$('#bsg').hidden=false;m.textContent='No se pudo guardar esa imagen. Prueba con otra.'}
 function readPhoto(file){if(!file)return;const u=URL.createObjectURL(file),im=new Image();
  im.onload=()=>{const k=Math.min(1,1100/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);F.photo=cv.toDataURL('image/jpeg',.8);URL.revokeObjectURL(u);paintForm()};
  im.onerror=()=>alert('No se pudo leer esa imagen.');im.src=u}
@@ -271,13 +250,6 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'theme':{const t=document.documentElement.dataset.t=='l'?'d':'l';document.documentElement.dataset.t=t;try{localStorage.setItem('contador-tema',t)}catch{}return render()}
   case'gal':return $('#fGal').click();
   case'cam':return $('#fCam').click();
-  case'google':window.open('https://www.google.com/search?tbm=isch&q='+encodeURIComponent($('#name').value.trim()),'_blank','noopener');return;
-  case'bsopen':return bsOpen();
-  case'bsclose':return bsClose();
-  case'bsgo':{const q=$('#bq').value.trim();if(q)bsSearch(q);return}
-  case'bsel':{const x=BR[+d.i],v=$('#bsv');$('#bsg').hidden=true;v.hidden=false;v.innerHTML=`<div class="k"><img src="${esc(x.th)}" alt="" style="width:100%;border-radius:10px;display:block"><p class="p mut" style="font-size:12px;margin-top:8px">Fuente: ${x.src}</p><button class="b" data-a="bspick" data-i="${d.i}" style="margin:12px 0 0;width:100%">Elegir esta</button><button class="b g" data-a="bsback" style="margin:10px 0 0;width:100%">Volver a los resultados</button></div>`;return}
-  case'bsback':$('#bsv').hidden=true;$('#bsg').hidden=false;return;
-  case'bspick':return bsPick(+d.i);
   case'nophoto':F.photo='';return paintForm();
   case'save':return saveForm();
   case'edit':return go('editar/'+it.id);
@@ -290,7 +262,6 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'import':return $('#fImp').click();}
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.id=='px'||t.id=='py'){F[t.id]=+t.value;paintForm()}if(t.dataset.sz){F.sz[t.dataset.sz]=+t.value;paintForm()}if(t.id=='name'&&F)paintForm();if(['d1','d2','dx'].includes(t.id))calcTools()});
-addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='bq'){const q=e.target.value.trim();if(q)bsSearch(q)}});
 for(const id of['fGal','fCam'])$('#'+id).onchange=e=>{readPhoto(e.target.files[0]);e.target.value=''};
 $('#fImp').onchange=e=>{importar(e.target.files[0]);e.target.value=''};
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
