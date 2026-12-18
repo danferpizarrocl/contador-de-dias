@@ -81,11 +81,21 @@ function ymd(a,b){let [y,m,d]=a.split('-').map(Number);const [Y,M,Dd]=b.split('-
  if(at(months)>b)months--;const r=diff(at(months),b),yy=Math.floor(months/12),mm=months%12,o=[];
  if(yy)o.push(yy+(yy==1?' año':' años'));if(mm)o.push(mm+(mm==1?' mes':' meses'));if(r||!o.length)o.push(dias(r));return o.join(', ')}
 const zmOf=it=>Math.min(300,Math.max(100,+it?.zm||100));
+const HEX=/^#[0-9a-f]{6}$/i,clampN=(v,lo,hi,d)=>Number.isFinite(+v)&&v!==''&&v!==null&&v!==undefined?Math.min(hi,Math.max(lo,+v)):d;
+const tcOf=it=>HEX.test(it?.tc)?it.tc:'#ffffff',tlOf=it=>clampN(it?.tl,-50,50,0),dmOf=it=>clampN(it?.dm,0,80,40);
+function adj(hex,l){let [r,g,b]=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)/255);const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0,s=0,L=(mx+mn)/2;
+ if(mx!=mn){const d=mx-mn;s=L>.5?d/(2-mx-mn):d/(mx+mn);h=mx==r?(g-b)/d+(g<b?6:0):mx==g?(b-r)/d+2:(r-g)/d+4;h/=6}
+ L=Math.min(1,Math.max(0,L+l/100));const f=(p,q,t)=>{t<0&&(t+=1);t>1&&(t-=1);return t<1/6?p+(q-p)*6*t:t<1/2?q:t<2/3?p+(q-p)*(2/3-t)*6:p};
+ let o;if(!s)o=[L,L,L];else{const q=L<.5?L*(1+s):L+s-L*s,p=2*L-q;o=[f(p,q,h+1/3),f(p,q,h),f(p,q,h-1/3)]}
+ return'#'+o.map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
+const tcFinal=it=>adj(tcOf(it),tlOf(it));
+const tx=it=>{const c=tcFinal(it),lum=(.299*parseInt(c.substr(1,2),16)+.587*parseInt(c.substr(3,2),16)+.114*parseInt(c.substr(5,2),16))/255;
+ return`--tc:${c};--ts:0 1px 8px ${lum>.55?'#000c':'#fffc'};--dm:${dmOf(it)/100}`};
 const bg=it=>it.photo?`--bi:url(${it.photo});--px:${it.px??50}%;--py:${it.py??50}%;--z:${zmOf(it)/100}`:'';
 const SZ={h:230,sn:19,sd:38,ss:13};
 const szOf=it=>{const o={...SZ};for(const k in SZ){const n=+it?.sz?.[k];if(n>0&&n<1000)o[k]=n}return o};
 const cardIn=(it,z,n,sub,up)=>`${it.name?`<div class="m" style="font-size:${z.sn}px">${esc(it.name)}</div>`:''}<div class="n" style="font-size:${z.sd}px">${n}</div>${sub?`${it.name?'<i></i>':''}<div class="s" style="font-size:${z.ss}px">${esc(sub)}</div>`:''}`;
-const card=(it,tagName='button')=>{const v=view(it),z=szOf(it);return`<${tagName} class="c" style="${esc(bg(it))};min-height:${z.h}px" data-id="${esc(it.id)}">${cardIn(it,z,v.up?(v.n?'Faltan '+dias(v.n):'Es hoy'):dias(v.n),v.sub)}</${tagName}>`};
+const card=(it,tagName='button')=>{const v=view(it),z=szOf(it);return`<${tagName} class="c" style="${esc(bg(it))};${tx(it)};min-height:${z.h}px" data-id="${esc(it.id)}">${cardIn(it,z,v.up?(v.n?'Faltan '+dias(v.n):'Es hoy'):dias(v.n),v.sub)}</${tagName}>`};
 const sec=(i,t,b)=>`<div class="k"><div class="h">${i}${t}</div><div class="p">${b}</div></div>`;
 const gcal=(title,date)=>`<a class="b g" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${date.replace(/-/g,'')}/${add(date,1).replace(/-/g,'')}">Agregar a Google Calendar</a>`;
 
@@ -111,7 +121,7 @@ function homeView(){const l=document.documentElement.dataset.t=='l';
  backupUI()}
 
 let F;
-function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.px??50,py:it?.py??50,zm:zmOf(it),sz:szOf(it)};
+function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.px??50,py:it?.py??50,zm:zmOf(it),tc:tcOf(it),tl:tlOf(it),dm:dmOf(it),sz:szOf(it)};
  const c=it?.cycles?.[it.cycles.length-1]||{};
  app.innerHTML=head(it?'Editar contador':'Nuevo contador')+`
  <div class="k"><div class="h">${I.tr}¿Qué quieres hacer?</div>
@@ -121,6 +131,10 @@ function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.p
   <div class="row"><button data-a="gal">Galería</button><button data-a="cam">Cámara</button><button data-a="rot">Girar</button><button data-a="nophoto">Quitar</button></div>
   <label>Encuadre horizontal<input type="range" id="px" value="${F.px}"></label><label>Encuadre vertical<input type="range" id="py" value="${F.py}"></label>
   <label>Acercar<input type="range" id="zm" min="100" max="300" step="5" value="${F.zm}"></label>
+  <label>Color de las letras</label>
+  <div class="row sw">${['#ffffff','#000000','#ffeb3b','#ff5252','#69f0ae','#40c4ff','#ff9800'].map(c=>`<button data-a="tcol" data-c="${c}" style="background:${c};min-width:40px;flex:0 0 40px" aria-label="Color ${c}"></button>`).join('')}<input type="color" id="tcp" value="${F.tc}" style="width:46px;height:46px;padding:2px;margin:0;flex:0 0 46px" aria-label="Elegir otro color"></div>
+  <label>Letras: más oscuras / más claras<input type="range" id="tl" min="-50" max="50" value="${F.tl}"></label>
+  <label>Oscurecer la foto de fondo<input type="range" id="dm" min="0" max="80" value="${F.dm}"></label>
   <label>Alto de la tarjeta<input type="range" data-sz="h" min="150" max="400" value="${F.sz.h}"></label>
   <label>Tamaño del nombre<input type="range" data-sz="sn" min="12" max="44" value="${F.sz.sn}"></label>
   <label>Tamaño de los días<input type="range" data-sz="sd" min="20" max="80" value="${F.sz.sd}"></label>
@@ -138,11 +152,11 @@ function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.p
  paintForm()}
 function paintForm(){document.querySelectorAll('[data-type]').forEach(b=>b.classList.toggle('on',b.dataset.type==F.type));
  $('#cmpf').hidden=F.type!='cmp';$('#lrep').hidden=F.type!='run';$('#ldate').textContent=F.type=='cmp'?'Fecha de inicio':'Fecha';
- const p=$('#prev'),z=F.sz;p.style.cssText='margin:0;width:100%;min-height:'+z.h+'px;'+bg(F);p.innerHTML=cardIn({name:$('#name')?.value.trim()},z,'66 días','Texto de ejemplo')}
+ const p=$('#prev'),z=F.sz;p.style.cssText='margin:0;width:100%;min-height:'+z.h+'px;'+bg(F)+';'+tx(F);p.innerHTML=cardIn({name:$('#name')?.value.trim()},z,'66 días','Texto de ejemplo')}
 async function saveForm(){const name=$('#name').value.trim(),date=$('#date').value;
  if(!date)return alert('Elige una fecha.');
  const old=items.find(x=>x.id==F.id),it=old?structuredClone(old):{id:crypto.randomUUID(),cycles:[]};
- Object.assign(it,{name,sz:{...F.sz},type:F.type,photo:F.photo,px:F.px,py:F.py,zm:F.zm,cat:$('#cat').value,desc:$('#desc').value.trim()});
+ Object.assign(it,{name,sz:{...F.sz},type:F.type,photo:F.photo,px:F.px,py:F.py,zm:F.zm,tc:F.tc,tl:F.tl,dm:F.dm,cat:$('#cat').value,desc:$('#desc').value.trim()});
  if(F.type=='cmp'){const d={start:date,qty:+$('#qty').value||0,unit:$('#unit').value,price:+$('#price').value||0},prev=it.cycles[it.cycles.length-2];
   if(prev&&date<prev.end)return alert('La fecha de inicio no puede ser anterior al término del ciclo pasado ('+fd(prev.end)+').');
   if(it.cycles.length)Object.assign(it.cycles[it.cycles.length-1],d);else it.cycles.push({...d,away:[]});
@@ -231,7 +245,7 @@ function valid(x){return x&&typeof x.id=='string'&&typeof x.name=='string'&&(x.p
 async function importar(f){if(!f)return;let d;try{d=JSON.parse(await f.text())}catch{return alert('Ese archivo no es un respaldo válido.')}
  if(d?.app!='contador-de-dias'||!Array.isArray(d.items)||!d.items.every(valid))return alert('Ese archivo no es un respaldo válido.');
  if(items.length&&!confirm(`Esto reemplaza tus ${items.length} contadores actuales por los ${d.items.length} del respaldo. ¿Continuar?`))return;
- const clean=d.items.map(x=>({...x,sz:szOf(x),zm:zmOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
+ const clean=d.items.map(x=>({...x,sz:szOf(x),zm:zmOf(x),tc:tcOf(x),tl:tlOf(x),dm:dmOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
  try{await write(s=>{s.clear();clean.forEach(x=>s.put(x))})}catch(e){return alert('No se pudo importar: '+e)}
  items=clean;setPend(0);alert('Respaldo importado.');history.back()}
 
@@ -253,6 +267,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'gal':return $('#fGal').click();
   case'cam':return $('#fCam').click();
   case'rot':{if(!F.photo)return;const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');cv.width=im.height;cv.height=im.width;const c=cv.getContext('2d');c.translate(cv.width,0);c.rotate(Math.PI/2);c.drawImage(im,0,0);F.photo=cv.toDataURL('image/jpeg',.85);F.px=F.py=50;$('#px').value=50;$('#py').value=50;paintForm()};im.src=F.photo;return}
+  case'tcol':F.tc=d.c;$('#tcp').value=d.c;paintForm();return;
   case'nophoto':F.photo='';return paintForm();
   case'save':return saveForm();
   case'edit':return go('editar/'+it.id);
@@ -264,7 +279,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'export':return exportar();
   case'import':return $('#fImp').click();}
 });
-document.addEventListener('input',e=>{const t=e.target;if(t.id=='px'||t.id=='py'){F[t.id]=+t.value;paintForm()}if(t.id=='zm'){F.zm=+t.value;paintForm()}if(t.dataset.sz){F.sz[t.dataset.sz]=+t.value;paintForm()}if(t.id=='name'&&F)paintForm();if(['d1','d2','dx'].includes(t.id))calcTools()});
+document.addEventListener('input',e=>{const t=e.target;if(t.id=='px'||t.id=='py'){F[t.id]=+t.value;paintForm()}if(t.id=='zm'){F.zm=+t.value;paintForm()}if(t.id=='tcp'){F.tc=t.value;paintForm()}if(t.id=='tl'||t.id=='dm'){F[t.id]=+t.value;paintForm()}if(t.dataset.sz){F.sz[t.dataset.sz]=+t.value;paintForm()}if(t.id=='name'&&F)paintForm();if(['d1','d2','dx'].includes(t.id))calcTools()});
 let DR=null;
 document.addEventListener('pointerdown',e=>{const p=e.target.closest('#prev');if(p&&F?.photo)DR={x:e.clientX,y:e.clientY,px:F.px,py:F.py,w:p.clientWidth,h:p.clientHeight}});
 document.addEventListener('pointermove',e=>{if(!DR)return;const cl=v=>Math.round(Math.min(100,Math.max(0,v)));

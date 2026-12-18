@@ -44,6 +44,9 @@ input,select,textarea{width:100%;background:var(--in);border:1px solid var(--lin
 .c{position:relative;overflow:hidden;isolation:isolate}
 .c[style*="--bi"]::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#0006,#0006),var(--bi) var(--px) var(--py)/cover;transform:scale(var(--z,1));transform-origin:var(--px) var(--py)}
 #prev{touch-action:none;cursor:grab}
+.c{color:var(--tc,#fff);text-shadow:var(--ts,0 1px 8px #000c)}
+.c[style*="--bi"]::before{background:linear-gradient(rgba(0,0,0,var(--dm,.4)),rgba(0,0,0,var(--dm,.4))),var(--bi) var(--px) var(--py)/cover}
+.sw button{border:2px solid #8888!important}
 [hidden]{display:none!important}
 #splash{position:fixed;inset:0;z-index:999;background:#e4f3d5;color:#2f4a1c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .4s ease}
 #splash.out{opacity:0;pointer-events:none}
