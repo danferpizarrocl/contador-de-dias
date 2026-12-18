@@ -29,7 +29,7 @@ img:ic('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" 
 edit:ic('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'),
 del:ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>')};
 const CATS=['Alimentación','Casa','Personal','Otros'];
-const UNITS={kg:{d:'kilo',sub:'g',f:1000},L:{d:'litro',sub:'ml',f:1000},un:{d:'unidad',sub:'un',f:1}};
+const UNITS={kg:{d:'kilo',sub:'g',f:1000},g:{d:'gramo',sub:'g',f:1,k:.001,base:'kg'},L:{d:'litro',sub:'ml',f:1000},un:{d:'unidad',sub:'un',f:1}};
 const REP={no:'Sin recordatorio',sem:'Semanal',mes:'Mensual',ano:'Anual'};
 
 // ---- almacenamiento (IndexedDB)
@@ -48,11 +48,11 @@ async function save(it){try{await write(s=>s.put(it))}catch(e){alert('No se pudo
 
 // ---- cálculos
 function cyc(c){const end=c.end||today(),total=Math.max(0,diff(c.start,end)),away=Math.min(total,(c.away||[]).reduce((a,x)=>a+x.days,0));return{...c,total,away,home:total-away}}
-const rate=c=>c.qty>0&&c.home>0?c.home/c.qty:null; // días en casa por unidad
+const BU=u=>UNITS[u]?.base||u,K=u=>UNITS[u]?.k||1,qb=c=>c.qty*K(c.unit),UB=c=>UNITS[BU(c.unit)]||UNITS.kg; // gramos se convierten a kilos
+const rate=c=>c.qty>0&&c.home>0?c.home/qb(c):null; // días en casa por unidad base
 function parts(it){const all=it.cycles.map(cyc);return{done:all.filter(c=>c.end),cur:all[all.length-1]}}
-function sameQ(a,b){return a.qty>0&&b.qty>0&&it_u(a,b)}
-const it_u=(a,b)=>a.unit==b.unit;
-function target(prev,c){return sameQ(prev,c)&&rate(prev)?Math.round(rate(prev)*c.qty):prev.home}
+function sameQ(a,b){return a.qty>0&&b.qty>0&&BU(a.unit)==BU(b.unit)}
+function target(prev,c){return sameQ(prev,c)&&rate(prev)?Math.round(rate(prev)*qb(c)):prev.home}
 function capsule(it){if(it.type!='cmp')return'';const{done,cur}=parts(it);if(cur.end||!done.length||cur.start>today())return'';
  const l=target(done[done.length-1],cur)-cur.home;if(l>10)return'';
  return l>0?`<span class="cap r">−${dias(l)}</span>`:l==0?'<span class="cap y">= igual</span>':`<span class="cap g">+${dias(-l)}</span>`}
@@ -62,13 +62,13 @@ function runText(it){const{done,cur}=parts(it);if(cur.end||!done.length)return''
  if(l==0)return`Igualaste el anterior (${t})`;
  return`Superaste el anterior por ${dias(-l)}`}
 function verdict(a,b){ // a anterior, b último terminado
- const u=UNITS[b.unit]||UNITS.kg, r=sameQ(a,b)&&rate(a)&&rate(b);
+ const u=UB(b), r=sameQ(a,b)&&rate(a)&&rate(b);
  const x=r?rate(b)/rate(a):(a.home?b.home/a.home:1);
  let k=x>1.05?'good':x<.95?'bad':'same', t, s;
  if(k=='same')t='Te rindió prácticamente igual que el anterior';else t=`Te rindió ${k=='good'?'más':'menos'} que el anterior`;
  s=r?`1 ${u.d} te duró ${num(rate(b),1)} días, antes ${num(rate(a),1)}.`:`Te duró ${dias(b.home)}, antes ${dias(a.home)}.`;
  let extra='';
- if(sameQ(a,b)&&a.price>0&&b.price>0){const d=Math.round(b.price/b.qty-a.price/a.qty);
+ if(sameQ(a,b)&&a.price>0&&b.price>0){const d=Math.round(b.price/qb(b)-a.price/qb(a));
   if(k=='good'&&d>0){t='Te rindió más, pero pagaste más por '+u.d;extra=b.home?` Por día te salió ${$$(b.price/b.home)}.`:''}
   else if(d>0)extra=` Pagaste ${$$(d)} más por ${u.d}.`;else if(d<0)extra=` Ahorraste ${$$(-d)} por ${u.d}.`}
  return{t,s:s+extra,color:{good:'#4c9a2a',bad:'#f44336',same:'#8d8d8d'}[k]}}
@@ -149,7 +149,7 @@ function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.p
   <label>Descripción (opcional)<textarea id="desc" rows="2">${esc(it?.desc||'')}</textarea></label>
   <label id="lrep">Repetición<select id="rep">${Object.entries(REP).map(([k,v])=>`<option value="${k}" ${k==(it?.rep||'no')?'selected':''}>${v}</option>`).join('')}</select></label>
   <div id="cmpf"><label>Cantidad (opcional)<input id="qty" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}" placeholder="Ej: 2"></label>
-  <label>Unidad<select id="unit">${Object.entries({kg:'Kilos',L:'Litros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==(c.unit||'kg')?'selected':''}>${v}</option>`).join('')}</select></label>
+  <label>Unidad<select id="unit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==(c.unit||'kg')?'selected':''}>${v}</option>`).join('')}</select></label>
   <label>Precio total en pesos (opcional)<input id="price" type="number" inputmode="numeric" min="0" value="${c.price||''}" placeholder="Ej: 2400"></label></div>
  </div><button class="b" data-a="save">Guardar</button>`;
  paintForm()}
@@ -172,11 +172,11 @@ function readPhoto(file){if(!file)return;const u=URL.createObjectURL(file),im=ne
  im.onerror=()=>alert('No se pudo leer esa imagen.');im.src=u}
 
 const actions=it=>`<button class="ib" data-a="edit" aria-label="Editar">${I.edit}</button><button class="ib" data-a="del" aria-label="Eliminar">${I.del}</button>`;
-function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home,pct=t?Math.round(cur.home/t*100):0,adj=sameQ(prev,cur)&&rate(prev)&&prev.qty!=cur.qty;
+function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home,pct=t?Math.round(cur.home/t*100):0,adj=sameQ(prev,cur)&&rate(prev)&&qb(prev)!=qb(cur);
  let g=`Llevas <b>${dias(cur.home)} en casa</b>${cur.away?` (${dias(cur.total)} en total, ${cur.away} fuera)`:''}.<br>Para igualar al anterior necesitas <b>${dias(t)} en casa</b>${adj?` (ajustado a tus ${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit})`:''}. Vas en el <b>${pct}%</b>.<br>`;
  g+=l>0?`Te faltan <b>${dias(l)}</b>. Al ritmo normal lo igualarías el <b>${fd(add(cur.start,t+cur.away))}</b>.`:l==0?'Hoy lo igualas.':`Ya lo superaste por <b>${dias(-l)}</b>.`;
- const ux=UNITS[cur.unit];
- if(cur.price&&cur.qty&&prev.price&&prev.qty&&cur.unit==prev.unit&&ux){const a=cur.price/cur.qty,b=prev.price/prev.qty,d=Math.round(a-b);
+ const ux=UB(cur);
+ if(cur.price&&cur.qty&&prev.price&&prev.qty&&BU(cur.unit)==BU(prev.unit)){const a=cur.price/qb(cur),b=prev.price/qb(prev),d=Math.round(a-b);
   g+=`<br><br>Precio por ${ux.d}: <b>${$$(a)}</b> (antes ${$$(b)}). ${d==0?'Igual que el anterior.':`Te sale <b>${$$(Math.abs(d))} ${d>0?'más caro':'más barato'}</b>.`}`}
  if(cur.price&&t)g+=`<br>Si dura lo que dura la meta, te saldría <b>${$$(cur.price/t)} al día</b> en casa.`;
  const c=l>0?'#8d8d8d':'#4c9a2a';
@@ -192,8 +192,8 @@ function detailCmp(it){const{done,cur}=parts(it);let h=head(it.name,actions(it))
  else{const v=verdict(a,b);h+=`<div class="k v" style="--vc:${v.color}"><b class="t">${v.t}</b><div class="p">${esc(v.s)}</div></div>`}
  if(b){const L=(n,f)=>(a?`Anterior: ${f(a)}<br>`:'')+`${n}: ${f(b)}`;
   h+=sec(I.calc,'Cuánto duró',L('Último',c=>`<b>${dias(c.total)}</b>${c.away?`, ${c.home} en casa`:''}${c.qty?` (${num(c.qty,2)} ${c.unit})`:''}`));
-  if(rate(b))h+=sec(I.his,'Consumo',L('Último',c=>{const x=UNITS[c.unit];return rate(c)?`<b>${num(c.qty*x.f/c.home,x.f==1?2:0)} ${x.sub} al día</b> · 1 ${x.d} = ${num(rate(c),1)} días`:'sin cantidad'}));
-  if(b.price&&b.qty)h+=sec(I.tag,'Precio',L('Último',c=>c.price&&c.qty?`${$$(c.price)} · <b>${$$(c.price/c.qty)} por ${UNITS[c.unit].d}</b>`:'sin precio'));
+  if(rate(b))h+=sec(I.his,'Consumo',L('Último',c=>{const x=UB(c);return rate(c)?`<b>${num(qb(c)*x.f/c.home,x.f==1?2:0)} ${x.sub} al día</b> · 1 ${x.d} = ${num(rate(c),1)} días`:'sin cantidad'}));
+  if(b.price&&b.qty)h+=sec(I.tag,'Precio',L('Último',c=>c.price&&c.qty?`${$$(c.price)} · <b>${$$(c.price/qb(c))} por ${UB(c).d}</b>`:'sin precio'));
   const pr=done.filter(c=>c.price>0&&c.home>0);
   if(pr.length){const day=pr.reduce((s,c)=>s+c.price,0)/pr.reduce((s,c)=>s+c.home,0),span=diff(done[0].start,today());
    let g=`Al día en casa: <b>${$$(day)}</b><br>`;
@@ -202,13 +202,13 @@ function detailCmp(it){const{done,cur}=parts(it);let h=head(it.name,actions(it))
     if(span>=730){const p=bought(add(t,-730),y1);if(p>0){const q=Math.round((y/p-1)*100);g+=`<br>${q==0?'Lo mismo que':Math.abs(q)+'% '+(q>0?'más':'menos')+' que'} el año pasado (${$$(p)})`}}
    }else g+=`Al mes: <b>${$$(day*30)}</b> <span class="mut">estimado</span><br>Al año: <b>${$$(day*365)}</b> <span class="mut">estimado</span>`;
    h+=sec(I.tr,'Gasto a este ritmo',g)}
-  const fm={};done.filter(c=>c.price>0&&c.qty>0&&c.unit==b.unit).forEach(c=>fm[c.qty]=c.price/c.qty);
+  const fm={};done.filter(c=>c.price>0&&c.qty>0&&BU(c.unit)==BU(b.unit)).forEach(c=>fm[qb(c)]=c.price/qb(c));
   const fs=Object.entries(fm).sort((x,y)=>x[1]-y[1]);
-  if(fs.length>1)h+=sec(I.star,'Qué formato te conviene',fs[0][1]==fs[1][1]?'Los dos te salen igual.':`<b>El de ${num(+fs[0][0],2)} ${b.unit}</b>: te sale ${$$(fs[1][1]-fs[0][1])} menos por ${UNITS[b.unit].d}.`);
+  if(fs.length>1)h+=sec(I.star,'Qué formato te conviene',fs[0][1]==fs[1][1]?'Los dos te salen igual.':`<b>El de ${num(+fs[0][0],3)} ${BU(b.unit)}</b>: te sale ${$$(fs[1][1]-fs[0][1])} menos por ${UB(b).d}.`);
   const tg=target(b,cur),end=add(cur.start,tg+cur.away);
   h+=sec(I.cal,'Cuándo comprar de nuevo',(end<today()?`Según el ciclo anterior, este ya debería estar por acabarse (fecha estimada: <b>${fd(end)}</b>).`:`Al ritmo del ciclo anterior, te duraría hasta el <b>${fd(end)}</b>.`)+' Cada día fuera corre la fecha.'+`</div>${gcal('Comprar '+it.name,end<today()?today():end)}<div>`);
   if(done.length<3)h+=sec(I.star,'Tu récord',`Aparece cuando tengas 3 ciclos terminados. Llevas ${done.length}.`);
-  else{const byR=done.every(c=>rate(c)&&c.unit==b.unit),val=c=>byR?rate(c):c.home,s=done.map((c,i)=>({c,i})).sort((x,y)=>val(y.c)-val(x.c)),d=x=>`ciclo ${x.i+1} (${byR?num(val(x.c),1)+' días por '+UNITS[b.unit].d:dias(x.c.home)})`;
+  else{const byR=done.every(c=>rate(c)&&BU(c.unit)==BU(b.unit)),val=c=>byR?rate(c):c.home,s=done.map((c,i)=>({c,i})).sort((x,y)=>val(y.c)-val(x.c)),d=x=>`ciclo ${x.i+1} (${byR?num(val(x.c),1)+' días por '+UB(b).d:dias(x.c.home)})`;
    h+=sec(I.star,'Tu récord',`El que más te rindió: <b>${d(s[0])}</b><br>El que menos: <b>${d(s[s.length-1])}</b>`)}
   const all=[...done,cur],mx=Math.max(1,...all.map(c=>c.total));
   h+=`<div class="k"><div class="h">${I.tr}Cuánto te ha durado</div><div class="bars">${all.map((c,i)=>`<div><span>${c.total} d</span><u class="${c.end?'':'a'}" style="height:${Math.max(3,c.total/mx*135)}px"></u><span class="mut">${c.end?'Ciclo '+(i+1):'Actual'}</span></div>`).join('')}</div></div>`}
@@ -226,7 +226,7 @@ function closeForm(it){const c=it.cycles[it.cycles.length-1];
  app.innerHTML=head('Se acabó: '+it.name)+`<div class="k"><div class="h">${I.cal}Cerrar este ciclo</div><label>¿Qué día se acabó?<input type="date" id="end" value="${today()}" min="${c.start}" max="${today()}"></label></div>
  <div class="k"><div class="h">${I.tag}El nuevo</div><label>Fecha de inicio<input type="date" id="nstart" value="${today()}"></label>
  <label>Cantidad (opcional)<input id="nqty" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}"></label>
- <label>Unidad<select id="nunit">${Object.entries({kg:'Kilos',L:'Litros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==c.unit?'selected':''}>${v}</option>`).join('')}</select></label>
+ <label>Unidad<select id="nunit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==c.unit?'selected':''}>${v}</option>`).join('')}</select></label>
  <label>Precio total en pesos (opcional)<input id="nprice" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label></div>
  <button class="b" data-a="doclose">Guardar y empezar otro</button>`}
 async function doClose(it){const e=$('#end').value,s=$('#nstart').value,n=structuredClone(it),c=n.cycles[n.cycles.length-1];
