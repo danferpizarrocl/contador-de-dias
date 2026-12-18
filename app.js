@@ -53,6 +53,9 @@ function parts(it){const all=it.cycles.map(cyc);return{done:all.filter(c=>c.end)
 function sameQ(a,b){return a.qty>0&&b.qty>0&&it_u(a,b)}
 const it_u=(a,b)=>a.unit==b.unit;
 function target(prev,c){return sameQ(prev,c)&&rate(prev)?Math.round(rate(prev)*c.qty):prev.home}
+function capsule(it){if(it.type!='cmp')return'';const{done,cur}=parts(it);if(cur.end||!done.length||cur.start>today())return'';
+ const l=target(done[done.length-1],cur)-cur.home;if(l>10)return'';
+ return l>0?`<span class="cap r">−${dias(l)}</span>`:l==0?'<span class="cap y">= igual</span>':`<span class="cap g">+${dias(-l)}</span>`}
 function runText(it){const{done,cur}=parts(it);if(cur.end||!done.length)return'';const prev=done[done.length-1],t=target(prev,cur),l=t-cur.home;
  if(l>5)return`Faltan ${dias(l)} para igualar el anterior (${t})`;
  if(l>0)return`Estás próximo a igualar el anterior (${t})`;
@@ -73,7 +76,7 @@ function nextDate(it){const t=today(),s=it.date;if(s>=t||it.rep=='no')return s;
  if(it.rep=='sem')return add(s,Math.ceil(diff(s,t)/7)*7);
  const [y,m,d]=s.split('-').map(Number),step=it.rep=='mes'?1:12;
  for(let i=step;;i+=step){const last=new Date(Date.UTC(y,m-1+i+1,0)).getUTCDate(),c=iso(new Date(Date.UTC(y,m-1+i,Math.min(d,last))));if(c>=t)return c}}
-function view(it){if(it.type=='cmp'){const{cur}=parts(it);return{up:cur.start>today(),n:cur.start>today()?diff(today(),cur.start):cur.total,sub:runText(it)}}
+function view(it){if(it.type=='cmp'){const{cur}=parts(it);return{up:cur.start>today(),n:cur.start>today()?diff(today(),cur.start):cur.total,sub:''}}
  const t=today();if(it.rep!='no'||it.date>t){const nd=nextDate(it);return{up:true,n:diff(t,nd),sub:fd(nd)}}
  return{up:false,n:diff(it.date,t),sub:''}}
 function ymd(a,b){let [y,m,d]=a.split('-').map(Number);const [Y,M,Dd]=b.split('-').map(Number);let months=(Y-y)*12+M-m;
@@ -96,7 +99,7 @@ const SZ={h:230,sn:19,sd:38,ss:13};
 const HS={p:150,m:230,g:320};let TAM='m';try{const v=localStorage.getItem('contador-tam');if(v in HS)TAM=v}catch{}
 const szOf=it=>{const o={...SZ};for(const k in SZ){const n=+it?.sz?.[k];if(n>0&&n<1000)o[k]=n}o.h=HS[TAM];return o};
 const cardIn=(it,z,n,sub,up)=>`${it.name?`<div class="m" style="font-size:${z.sn}px">${esc(it.name)}</div>`:''}<div class="n" style="font-size:${z.sd}px">${n}</div>${sub?`${it.name?'<i></i>':''}<div class="s" style="font-size:${z.ss}px">${esc(sub)}</div>`:''}`;
-const card=(it,tagName='button')=>{const v=view(it),z=szOf(it);return`<${tagName} class="c" style="${esc(bg(it))};${tx(it)};min-height:${z.h}px" data-id="${esc(it.id)}">${cardIn(it,z,v.up?(v.n?'Faltan '+dias(v.n):'Es hoy'):dias(v.n),v.sub)}</${tagName}>`};
+const card=(it,tagName='button')=>{const v=view(it),z=szOf(it);return`<${tagName} class="c" style="${esc(bg(it))};${tx(it)};min-height:${z.h}px" data-id="${esc(it.id)}">${cardIn(it,z,v.up?(v.n?'Faltan '+dias(v.n):'Es hoy'):dias(v.n),v.sub)}${capsule(it)}</${tagName}>`};
 const sec=(i,t,b)=>`<div class="k"><div class="h">${i}${t}</div><div class="p">${b}</div></div>`;
 const gcal=(title,date)=>`<a class="b g" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${date.replace(/-/g,'')}/${add(date,1).replace(/-/g,'')}">Agregar a Google Calendar</a>`;
 
@@ -169,11 +172,21 @@ function readPhoto(file){if(!file)return;const u=URL.createObjectURL(file),im=ne
  im.onerror=()=>alert('No se pudo leer esa imagen.');im.src=u}
 
 const actions=it=>`<button class="ib" data-a="edit" aria-label="Editar">${I.edit}</button><button class="ib" data-a="del" aria-label="Eliminar">${I.del}</button>`;
+function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home,pct=t?Math.round(cur.home/t*100):0,adj=sameQ(prev,cur)&&rate(prev)&&prev.qty!=cur.qty;
+ let g=`Llevas <b>${dias(cur.home)} en casa</b>${cur.away?` (${dias(cur.total)} en total, ${cur.away} fuera)`:''}.<br>Para igualar al anterior necesitas <b>${dias(t)} en casa</b>${adj?` (ajustado a tus ${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit})`:''}. Vas en el <b>${pct}%</b>.<br>`;
+ g+=l>0?`Te faltan <b>${dias(l)}</b>. Al ritmo normal lo igualarías el <b>${fd(add(cur.start,t+cur.away))}</b>.`:l==0?'Hoy lo igualas.':`Ya lo superaste por <b>${dias(-l)}</b>.`;
+ const ux=UNITS[cur.unit];
+ if(cur.price&&cur.qty&&prev.price&&prev.qty&&cur.unit==prev.unit&&ux){const a=cur.price/cur.qty,b=prev.price/prev.qty,d=Math.round(a-b);
+  g+=`<br><br>Precio por ${ux.d}: <b>${$$(a)}</b> (antes ${$$(b)}). ${d==0?'Igual que el anterior.':`Te sale <b>${$$(Math.abs(d))} ${d>0?'más caro':'más barato'}</b>.`}`}
+ if(cur.price&&t)g+=`<br>Si dura lo que dura la meta, te saldría <b>${$$(cur.price/t)} al día</b> en casa.`;
+ const c=l>0?'#8d8d8d':'#4c9a2a';
+ return sec(I.tr,'Análisis del ciclo actual',g)+`<div class="k v" style="--vc:${c}"><b class="t">${l>0?'Por ahora: todavía no lo iguala':'Por ahora: ya lo igualó o lo superó'}</b><div class="p">Es provisional: cambia mientras el ciclo avanza. El análisis completo sale cuando termines este ciclo.</div></div>`}
 function detailCmp(it){const{done,cur}=parts(it);let h=head(it.name,actions(it))+card(it,'div');
  if(it.desc)h+=sec(I.cal,'Descripción',esc(it.desc));
  const u=UNITS[cur.unit]||UNITS.kg;
  h+=sec(I.his,'Ciclo actual',`Partió el <b>${fd(cur.start)}</b><br>Llevas <b>${dias(cur.total)}</b>${cur.away?`, ${cur.home} en casa`:''}${cur.qty?`<br>Cantidad: <b>${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit}</b>`:''}${cur.price?`<br>Precio: <b>${$$(cur.price)}</b>`:''}`);
  const b=done[done.length-1],a=done[done.length-2];
+ if(b&&cur.start<=today())h+=curAnalysis(b,cur);
  if(!b)h+=sec(I.tr,'Análisis','Aún no hay con qué comparar. El análisis aparece cuando termines este ciclo.');
  else if(!a)h+=sec(I.tr,'Análisis','Ya tienes un ciclo terminado. La comparación completa aparece cuando termines el actual.');
  else{const v=verdict(a,b);h+=`<div class="k v" style="--vc:${v.color}"><b class="t">${v.t}</b><div class="p">${esc(v.s)}</div></div>`}
