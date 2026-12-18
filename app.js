@@ -113,6 +113,7 @@ function render(){const [p,id]=location.hash.slice(1).split('/'),it=items.find(x
  if(p=='ver'&&it)return it.type=='cmp'?detailCmp(it):detailRun(it);
  if(p=='cerrar'&&it)return closeForm(it);
  if(p=='anterior'&&it)return prevForm(it);
+ if(p=='ciclo'&&it)return cycForm(it,+location.hash.split('/')[2]);
  if(p=='herramientas')return tools();
  homeView()}
 function homeView(){const l=document.documentElement.dataset.t=='l';
@@ -223,6 +224,7 @@ function detailCmp(it){const{done,cur}=parts(it);let h=head(it.name,actions(it))
    h+=sec(I.star,'Tu récord',`El que más te rindió: <b>${d(s[0])}</b><br>El que menos: <b>${d(s[s.length-1])}</b>`)}
   const all=[...done,cur],mx=Math.max(1,...all.map(c=>c.total));
   h+=`<div class="k"><div class="h">${I.tr}Cuánto te ha durado</div><div class="bars">${all.map((c,i)=>`<div><span>${c.total} d</span><u class="${c.end?'':'a'}" style="height:${Math.max(3,c.total/mx*135)}px"></u><span class="mut">${c.end?'Ciclo '+(i+1):'Actual'}</span></div>`).join('')}</div></div>`}
+ h+=`<div class="k"><div class="h">${I.his}Historial de ciclos</div>${it.cycles.map((c,i)=>{const k=cyc(c);return`<div class="ab"><span>Ciclo ${i+1}: ${fd(c.start)} → ${c.end?fd(c.end):'en curso'} · ${dias(k.total)}</span>${c.end?`<button class="ib" data-a="ecyc" data-i="${i}" aria-label="Editar ciclo ${i+1}">${I.edit}</button>`:''}</div>`}).join('')}</div>`;
  const aw=(c,ci)=>(it.cycles[ci].away||[]).map((x,j)=>`<div class="ab"><span>${x.kind} · ${dias(x.days)}</span><button class="ib" data-unaway="${ci}/${j}" aria-label="Quitar">${I.del}</button></div>`).join('');
  const n=it.cycles.length;
  h+=`<div class="k"><div class="h">${I.home}¿Estuviste fuera?</div>
@@ -234,6 +236,24 @@ function detailCmp(it){const{done,cur}=parts(it);let h=head(it.name,actions(it))
   <button class="b g" data-a="prevc">Agregar un ciclo anterior</button>
   <button class="b" data-a="close">Se acabó / Empezar otro</button>`;
  app.innerHTML=h}
+function cycForm(it,i){const c=it.cycles[i];if(!c||!c.end)return go('ver/'+it.id);
+ app.innerHTML=head('Editar ciclo '+(i+1)+': '+it.name)+`<div class="k"><div class="h">${I.cal}Fechas</div><label>Fecha de inicio<input type="date" id="estart" value="${c.start}" max="${today()}"></label>
+ <label>Fecha de término<input type="date" id="eend" value="${c.end}" max="${today()}"></label></div>
+ <div class="k"><div class="h">${I.tag}Datos</div><label>Cantidad (opcional)<input id="eqty" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}"></label>
+ <label>Unidad<select id="eunit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==c.unit?'selected':''}>${v}</option>`).join('')}</select></label>
+ <label>Precio total en pesos (opcional)<input id="eprice" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label></div>
+ <button class="b" data-a="doecyc" data-i="${i}">Guardar cambios</button>`}
+async function doEditCyc(it,i){const s=$('#estart').value,e=$('#eend').value,n=structuredClone(it),c=n.cycles[i],oldEnd=c.end,nx=n.cycles[i+1];
+ if(!s||!e)return alert('Completa las dos fechas.');
+ if(e<s||e>today())return alert('La fecha de término debe estar entre el '+fd(s)+' y hoy.');
+ if(nx&&e!=oldEnd&&nx.start==oldEnd&&confirm('El ciclo siguiente partía el '+fd(oldEnd)+'. ¿Muevo también su inicio al '+fd(e)+'?\n\nAceptar: parte el '+fd(e)+'.\nCancelar: queda el '+fd(oldEnd)+'.')){
+  if(nx.end&&e>nx.end)return alert('El ciclo siguiente terminó el '+fd(nx.end)+', no puede partir después. No se guardó.');nx.start=e}
+ const x=n.cycles.find((y,j)=>j!=i&&s<(y.end||'9999-12-31')&&e>y.start);
+ if(x)return alert('Esas fechas se cruzan con otro ciclo ('+fd(x.start)+(x.end?' al '+fd(x.end):' en adelante')+'). No se guardó.');
+ const aw=(c.away||[]).reduce((a,y)=>a+y.days,0);
+ if(aw>diff(s,e))return alert('Ese ciclo tiene '+dias(aw)+' marcados fuera y ahora duraría '+dias(diff(s,e))+'. Ajusta los días fuera o las fechas.');
+ Object.assign(c,{start:s,end:e,qty:+$('#eqty').value||0,unit:$('#eunit').value,price:+$('#eprice').value||0});
+ await save(n);history.back()}
 function prevForm(it){
  app.innerHTML=head('Ciclo anterior: '+it.name)+`<div class="k"><div class="h">${I.cal}Fechas</div><label>Fecha de inicio<input type="date" id="pstart" max="${today()}"></label>
  <label>Fecha de término<input type="date" id="pend" max="${today()}"></label></div>
@@ -321,6 +341,8 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'doclose':return doClose(it);
   case'prevc':return go('anterior/'+it.id);
   case'doprev':return doPrev(it);
+  case'ecyc':return go('ciclo/'+it.id+'/'+d.i);
+  case'doecyc':return doEditCyc(it,+d.i);
   case'cut':if(confirm('¿Se cortó la racha? Se guarda este intento y el contador parte de cero hoy.')){const c=structuredClone(it);(c.tries=c.tries||[]).push({start:c.date,end:today()});c.date=today();await save(c);render()}return;
   case'later':later=true;return render();
   case'export':return exportar();
