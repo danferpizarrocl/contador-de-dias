@@ -93,7 +93,8 @@ const tx=it=>{const c=tcFinal(it),lum=(.299*parseInt(c.substr(1,2),16)+.587*pars
  return`--tc:${c};--ts:0 1px 8px ${lum>.55?'#000c':'#fffc'};--dm:${dmOf(it)/100}`};
 const bg=it=>it.photo?`--bi:url(${it.photo});--px:${it.px??50}%;--py:${it.py??50}%;--z:${zmOf(it)/100}`:'';
 const SZ={h:230,sn:19,sd:38,ss:13};
-const szOf=it=>{const o={...SZ};for(const k in SZ){const n=+it?.sz?.[k];if(n>0&&n<1000)o[k]=n}return o};
+const HS={p:150,m:230,g:320};let TAM='m';try{const v=localStorage.getItem('contador-tam');if(v in HS)TAM=v}catch{}
+const szOf=it=>{const o={...SZ};for(const k in SZ){const n=+it?.sz?.[k];if(n>0&&n<1000)o[k]=n}o.h=HS[TAM];return o};
 const cardIn=(it,z,n,sub,up)=>`${it.name?`<div class="m" style="font-size:${z.sn}px">${esc(it.name)}</div>`:''}<div class="n" style="font-size:${z.sd}px">${n}</div>${sub?`${it.name?'<i></i>':''}<div class="s" style="font-size:${z.ss}px">${esc(sub)}</div>`:''}`;
 const card=(it,tagName='button')=>{const v=view(it),z=szOf(it);return`<${tagName} class="c" style="${esc(bg(it))};${tx(it)};min-height:${z.h}px" data-id="${esc(it.id)}">${cardIn(it,z,v.up?(v.n?'Faltan '+dias(v.n):'Es hoy'):dias(v.n),v.sub)}</${tagName}>`};
 const sec=(i,t,b)=>`<div class="k"><div class="h">${i}${t}</div><div class="p">${b}</div></div>`;
@@ -135,7 +136,6 @@ function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.p
   <div class="row sw">${['#ffffff','#000000','#ffeb3b','#ff5252','#69f0ae','#40c4ff','#ff9800'].map(c=>`<button data-a="tcol" data-c="${c}" style="background:${c};min-width:40px;flex:0 0 40px" aria-label="Color ${c}"></button>`).join('')}<input type="color" id="tcp" value="${F.tc}" style="width:46px;height:46px;padding:2px;margin:0;flex:0 0 46px" aria-label="Elegir otro color"></div>
   <label>Letras: más oscuras / más claras<input type="range" id="tl" min="-50" max="50" value="${F.tl}"></label>
   <label>Oscurecer la foto de fondo<input type="range" id="dm" min="0" max="80" value="${F.dm}"></label>
-  <label>Alto de la tarjeta<input type="range" data-sz="h" min="150" max="400" value="${F.sz.h}"></label>
   <label>Tamaño del nombre<input type="range" data-sz="sn" min="12" max="44" value="${F.sz.sn}"></label>
   <label>Tamaño de los días<input type="range" data-sz="sd" min="20" max="80" value="${F.sz.sd}"></label>
   <label>Tamaño del texto de abajo<input type="range" data-sz="ss" min="10" max="30" value="${F.sz.ss}"></label></div>
@@ -233,12 +233,12 @@ function detailRun(it){const v=view(it);let h=head(it.name,actions(it))+card(it,
   h+='<button class="b g" data-a="cut">Se cortó / Empezar de nuevo</button>'}
  app.innerHTML=h}
 function tools(){const t=today();
- app.innerHTML=head('Herramientas')+`<div class="k"><div class="h">${I.calc}Días entre dos fechas</div><label>Desde<input type="date" id="d1" value="${t}"></label><label>Hasta<input type="date" id="d2" value="${t}"></label><div id="r1" style="text-align:center;font-size:36px;padding-top:12px"></div></div>
+ app.innerHTML=head('Herramientas')+`<div class="k"><div class="h">${I.img}Tamaño de las tarjetas</div><div class="p mut">Se aplica a todas las tarjetas a la vez.</div>${[['p','Pequeña'],['m','Mediana'],['g','Grande']].map(([k,n])=>`<button class="opt ${k==TAM?'on':''}" data-a="tam" data-v="${k}"><b>${n}</b><small>${HS[k]} px de alto</small></button>`).join('')}</div><div class="k"><div class="h">${I.calc}Días entre dos fechas</div><label>Desde<input type="date" id="d1" value="${t}"></label><label>Hasta<input type="date" id="d2" value="${t}"></label><div id="r1" style="text-align:center;font-size:36px;padding-top:12px"></div></div>
  <div class="k"><div class="h">${I.cal}Fecha en X días</div><label>Sumar días a hoy<input type="number" id="dx" value="30"></label><div id="r2" style="text-align:center;font-size:28px;padding-top:12px"></div></div>
  <div class="k"><div class="h">${I.cloud}Respaldo</div><div class="p mut">Incluye contadores, fotos e historial.</div><button class="b" data-a="export">Exportar respaldo</button><button class="b g" data-a="import">Importar respaldo</button></div>`;
  calcTools()}
 function calcTools(){const a=$('#d1').value,b=$('#d2').value,x=parseInt($('#dx').value);$('#r1').textContent=a&&b?dias(Math.abs(diff(a,b))):'';$('#r2').textContent=Math.abs(x)<1e5?fd(add(today(),x)):''}
-function exportar(){const u=URL.createObjectURL(new Blob([JSON.stringify({app:'contador-de-dias',version:APP_VERSION,items})],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='respaldo-contador-de-dias-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);setPend(0);okMsg('✓ Respaldo exportado');render()}
+function exportar(){const u=URL.createObjectURL(new Blob([JSON.stringify({app:'contador-de-dias',version:APP_VERSION,tam:TAM,items})],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='respaldo-contador-de-dias-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);setPend(0);okMsg('✓ Respaldo exportado');render()}
 const okDate=s=>typeof s=='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(D(s));
 function valid(x){return x&&typeof x.id=='string'&&typeof x.name=='string'&&(x.photo===''||/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.photo))
  &&(x.type=='run'?okDate(x.date)&&x.rep in REP&&(x.tries||[]).every(t=>okDate(t.start)&&okDate(t.end)):x.type=='cmp'&&Array.isArray(x.cycles)&&x.cycles.length&&x.cycles.every(c=>okDate(c.start)&&(!c.end||okDate(c.end))&&c.unit in UNITS&&(c.away||[]).every(w=>Number.isFinite(w.days)&&typeof w.kind=='string')))}
@@ -247,7 +247,7 @@ async function importar(f){if(!f)return;let d;try{d=JSON.parse(await f.text())}c
  if(items.length&&!confirm(`Esto reemplaza tus ${items.length} contadores actuales por los ${d.items.length} del respaldo. ¿Continuar?`))return;
  const clean=d.items.map(x=>({...x,sz:szOf(x),zm:zmOf(x),tc:tcOf(x),tl:tlOf(x),dm:dmOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
  try{await write(s=>{s.clear();clean.forEach(x=>s.put(x))})}catch(e){return alert('No se pudo importar: '+e)}
- items=clean;setPend(0);alert('Respaldo importado.');history.back()}
+ if(d.tam in HS){TAM=d.tam;try{localStorage.setItem('contador-tam',TAM)}catch{}}items=clean;setPend(0);alert('Respaldo importado.');history.back()}
 
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],[data-id],[data-tab],[data-cat],[data-type],[data-away],[data-unaway]');if(!el)return;
  const d=el.dataset,it=items.find(x=>x.id==location.hash.split('/')[1]);
@@ -268,6 +268,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'cam':return $('#fCam').click();
   case'rot':{if(!F.photo)return;const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');cv.width=im.height;cv.height=im.width;const c=cv.getContext('2d');c.translate(cv.width,0);c.rotate(Math.PI/2);c.drawImage(im,0,0);F.photo=cv.toDataURL('image/jpeg',.85);F.px=F.py=50;$('#px').value=50;$('#py').value=50;paintForm()};im.src=F.photo;return}
   case'tcol':F.tc=d.c;$('#tcp').value=d.c;paintForm();return;
+  case'tam':TAM=d.v;try{localStorage.setItem('contador-tam',TAM)}catch{}return render();
   case'nophoto':F.photo='';return paintForm();
   case'save':return saveForm();
   case'edit':return go('editar/'+it.id);
