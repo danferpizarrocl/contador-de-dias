@@ -47,7 +47,7 @@ function okMsg(t){const e=document.createElement('div');e.className='okm';e.text
 async function save(it){try{await write(s=>s.put(it))}catch(e){alert('No se pudo guardar: '+e);throw e}const i=items.findIndex(x=>x.id==it.id);if(i<0)items.push(it);else items[i]=it;setPend(pend()+1)}
 
 // ---- cálculos
-function cyc(c){const end=c.end||today(),total=Math.max(0,diff(c.start,end)),away=Math.min(total,(c.away||[]).reduce((a,x)=>a+x.days,0));return{...c,total,away,home:total-away}}
+function cyc(c){const end=c.end||today(),total=Math.max(0,diff(c.start,end));return{...c,total,away:0,home:total}} // los días fuera ya no se usan
 const BU=u=>UNITS[u]?.base||u,K=u=>UNITS[u]?.k||1,qb=c=>c.qty*K(c.unit),UB=c=>UNITS[BU(c.unit)]||UNITS.kg; // gramos se convierten a kilos
 const rate=c=>c.qty>0&&c.home>0?c.home/qb(c):null; // días en casa por unidad base
 function parts(it){const all=it.cycles.map(cyc);return{done:all.filter(c=>c.end),cur:all[all.length-1]}}
@@ -128,8 +128,8 @@ function homeView(){const l=document.documentElement.dataset.t=='l';
  <button class="fab" data-a="new" aria-label="Nuevo contador">+</button>`;
  backupUI()}
 
-let F;
-function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.px??50,py:it?.py??50,zm:zmOf(it),tc:tcOf(it),tl:tlOf(it),dm:dmOf(it),sz:szOf(it)};
+let F,NXT=false;
+function form(it){NXT=false;F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.px??50,py:it?.py??50,zm:zmOf(it),tc:tcOf(it),tl:tlOf(it),dm:dmOf(it),sz:szOf(it)};
  const c=it?.cycles?.[it.cycles.length-1]||{};
  app.innerHTML=head(it?'Editar contador':'Nuevo contador')+`
  <div class="k"><div class="h">${I.tr}¿Qué quieres hacer?</div>
@@ -155,10 +155,16 @@ function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.p
   <div id="cmpf"><label>Cantidad (opcional)<input id="qty" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}" placeholder="Ej: 2"></label>
   <label>Unidad<select id="unit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==(c.unit||'kg')?'selected':''}>${v}</option>`).join('')}</select></label>
   <label>Precio total en pesos (opcional)<input id="price" type="number" inputmode="numeric" min="0" value="${c.price||''}" placeholder="Ej: 2400"></label>
+  <label class="ck"><input type="checkbox" id="deal" ${c.deal?'checked':''}>Lo encontré en oferta</label>
   ${it?'':`<label class="ck"><input type="checkbox" id="done">Este ciclo ya terminó</label>
   <div id="donef" hidden><label>Fecha de término<input type="date" id="fend" max="${today()}"></label>
   <label>Inicio del siguiente (opcional)<input type="date" id="fnxt"></label>
-  <p class="p mut" style="font-size:13px;margin-top:8px">Si lo dejas vacío, el siguiente parte el día que terminó este.</p></div>`}</div>
+  <p class="p mut" style="font-size:13px;margin-top:8px">Si lo dejas vacío, el siguiente parte el día que terminó este.</p>
+  <p class="p" style="margin-top:14px"><b>El siguiente ciclo</b></p>
+  <label>Cantidad (opcional)<input id="nq" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}"></label>
+  <label>Unidad<select id="nu">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==(c.unit||'kg')?'selected':''}>${v}</option>`).join('')}</select></label>
+  <label>Precio total en pesos (opcional)<input id="np" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label>
+  <label class="ck"><input type="checkbox" id="ndeal">Lo encontré en oferta</label></div>`}</div>
  </div><button class="b" data-a="save">Guardar</button>`;
  paintForm()}
 function paintForm(){document.querySelectorAll('[data-type]').forEach(b=>b.classList.toggle('on',b.dataset.type==F.type));
@@ -168,7 +174,7 @@ async function saveForm(){const name=$('#name').value.trim(),date=$('#date').val
  if(!date)return alert('Elige una fecha.');
  const old=items.find(x=>x.id==F.id),it=old?structuredClone(old):{id:crypto.randomUUID(),cycles:[]};
  Object.assign(it,{name,sz:{...F.sz},type:F.type,photo:F.photo,px:F.px,py:F.py,zm:F.zm,tc:F.tc,tl:F.tl,dm:F.dm,cat:$('#cat').value,desc:$('#desc').value.trim()});
- if(F.type=='cmp'){const d={start:date,qty:+$('#qty').value||0,unit:$('#unit').value,price:+$('#price').value||0},prev=it.cycles[it.cycles.length-2];
+ if(F.type=='cmp'){const d={start:date,qty:+$('#qty').value||0,unit:$('#unit').value,price:+$('#price').value||0,deal:$('#deal').checked},prev=it.cycles[it.cycles.length-2];
   const lc=it.cycles[it.cycles.length-1];if(lc?.end&&date>lc.end)return alert('La fecha de inicio no puede ser posterior al término de este ciclo ('+fd(lc.end)+').');
   if(prev&&date<prev.end)return alert('La fecha de inicio no puede ser anterior al término del ciclo pasado ('+fd(prev.end)+').');
   const fin=!old&&$('#done')?.checked;
@@ -176,7 +182,7 @@ async function saveForm(){const name=$('#name').value.trim(),date=$('#date').val
    if(!e)return alert('Elige la fecha de término.');
    if(e<date||e>today())return alert('La fecha de término debe estar entre el '+fd(date)+' y hoy.');
    if(nx<e)return alert('El siguiente no puede partir antes de que termine este ciclo.');
-   it.cycles.push({...d,end:e,away:[]},{start:nx,qty:0,unit:d.unit,price:0,away:[]})}
+   it.cycles.push({...d,end:e,away:[]},{start:nx,qty:+$('#nq').value||0,unit:$('#nu').value,price:+$('#np').value||0,deal:$('#ndeal').checked,away:[]})}
   else if(it.cycles.length)Object.assign(it.cycles[it.cycles.length-1],d);else it.cycles.push({...d,away:[]});
   it.date=it.date||date;it.rep='no'}
  else{it.date=date;it.rep=$('#rep').value}
@@ -188,30 +194,32 @@ function readPhoto(file){if(!file)return;const u=URL.createObjectURL(file),im=ne
 
 const actions=it=>`<button class="ib" data-a="edit" aria-label="Editar">${I.edit}</button><button class="ib" data-a="del" aria-label="Eliminar">${I.del}</button>`;
 function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home,pct=t?Math.round(cur.home/t*100):0,adj=sameQ(prev,cur)&&rate(prev)&&qb(prev)!=qb(cur);
- let g=`Llevas <b>${dias(cur.home)} en casa</b>${cur.away?` (${dias(cur.total)} en total, ${cur.away} fuera)`:''}.<br>Para igualar al anterior necesitas <b>${dias(t)} en casa</b>${adj?` (ajustado a tus ${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit})`:''}. Vas en el <b>${pct}%</b>.<br>`;
+ let g=`Llevas <b>${dias(cur.total)}</b>.<br>Para igualar al anterior necesitas <b>${dias(t)}</b>${adj?` (ajustado a tus ${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit})`:''}. Vas en el <b>${pct}%</b>.<br>`;
  g+=l>0?`Te faltan <b>${dias(l)}</b>. Al ritmo normal lo igualarías el <b>${fd(add(cur.start,t+cur.away))}</b>.`:l==0?'Hoy lo igualas.':`Ya lo superaste por <b>${dias(-l)}</b>.`;
  const ux=UB(cur);
  if(cur.price&&cur.qty&&prev.price&&prev.qty&&BU(cur.unit)==BU(prev.unit)){const a=cur.price/qb(cur),b=prev.price/qb(prev),d=Math.round(a-b);
   g+=`<br><br>Precio por ${ux.d}: <b>${$$(a)}</b> (antes ${$$(b)}). ${d==0?'Igual que el anterior.':`Te sale <b>${$$(Math.abs(d))} ${d>0?'más caro':'más barato'}</b>.`}`}
- if(cur.price&&t)g+=`<br>Si dura lo que dura la meta, te saldría <b>${$$(cur.price/t)} al día</b> en casa.`;
+ if(cur.deal)g+='<br>Este ciclo lo compraste en oferta: no es el precio habitual.';
+ if(prev.deal)g+='<br>El anterior lo compraste en oferta, así que la comparación de precio puede salir más cara de lo normal.';
+ if(cur.price&&t)g+=`<br>Si dura lo que dura la meta, te saldría <b>${$$(cur.price/t)} al día</b>.`;
  const c=l>0?'#8d8d8d':'#4c9a2a';
  return sec(I.tr,'Análisis del ciclo actual',g)+`<div class="k v" style="--vc:${c}"><b class="t">${l>0?'Por ahora: todavía no lo iguala':'Por ahora: ya lo igualó o lo superó'}</b><div class="p">Es provisional: cambia mientras el ciclo avanza. El análisis completo sale cuando termines este ciclo.</div></div>`}
 function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.name,actions(it))+card(it,'div');
  if(it.desc)h+=sec(I.cal,'Descripción',esc(it.desc));
  const u=UNITS[cur.unit]||UNITS.kg;
- h+=fin?sec(I.his,'Terminado',`Partió el <b>${fd(cur.start)}</b><br>Terminó el <b>${fd(cur.end)}</b><br>Duró <b>${dias(cur.total)}</b>${cur.away?`, ${cur.home} en casa`:''}`):sec(I.his,'Ciclo actual',`Partió el <b>${fd(cur.start)}</b><br>Llevas <b>${dias(cur.total)}</b>${cur.away?`, ${cur.home} en casa`:''}${cur.qty?`<br>Cantidad: <b>${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit}</b>`:''}${cur.price?`<br>Precio: <b>${$$(cur.price)}</b>`:''}`);
+ h+=fin?sec(I.his,'Terminado',`Partió el <b>${fd(cur.start)}</b><br>Terminó el <b>${fd(cur.end)}</b><br>Duró <b>${dias(cur.total)}</b>`):sec(I.his,'Ciclo actual',`Partió el <b>${fd(cur.start)}</b><br>Llevas <b>${dias(cur.total)}</b>${cur.qty?`<br>Cantidad: <b>${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit}</b>`:''}${cur.price?`<br>Precio: <b>${$$(cur.price)}</b>${cur.deal?' <span class="tag">En oferta</span>':''}`:''}`);
  const b=done[done.length-1],a=done[done.length-2];
  if(b&&!fin&&cur.start<=today())h+=curAnalysis(b,cur);
  if(!b)h+=sec(I.tr,'Análisis','Aún no hay con qué comparar. El análisis aparece cuando termines este ciclo.');
  else if(!a)h+=sec(I.tr,'Análisis',(fin?'Tienes un solo ciclo terminado. La comparación aparece cuando empieces y termines otro.':'Ya tienes un ciclo terminado. La comparación completa aparece cuando termines el actual.'));
  else{const v=verdict(a,b);h+=`<div class="k v" style="--vc:${v.color}"><b class="t">${v.t}</b><div class="p">${esc(v.s)}</div></div>`}
  if(b){const L=(n,f)=>`${n}: ${f(b)}`+(a?`<br>Anterior: ${f(a)}`:'');
-  h+=sec(I.calc,'Cuánto duró',L('Último',c=>`<b>${dias(c.total)}</b>${c.away?`, ${c.home} en casa`:''}${c.qty?` (${num(c.qty,2)} ${c.unit})`:''}`));
+  h+=sec(I.calc,'Cuánto duró',L('Último',c=>`<b>${dias(c.total)}</b>${c.qty?` (${num(c.qty,2)} ${c.unit})`:''}`));
   if(rate(b))h+=sec(I.his,'Consumo',L('Último',c=>{const x=UB(c);return rate(c)?`<b>${num(qb(c)*x.f/c.home,x.f==1?2:0)} ${x.sub} al día</b> · 1 ${x.d} = ${num(rate(c),1)} días`:'sin cantidad'}));
-  if(b.price&&b.qty)h+=sec(I.tag,'Precio',L('Último',c=>c.price&&c.qty?`${$$(c.price)} · <b>${$$(c.price/qb(c))} por ${UB(c).d}</b>`:'sin precio'));
+  if(b.price&&b.qty)h+=sec(I.tag,'Precio',(b.deal||a?.deal?'<span class="mut">Un ciclo en oferta no refleja el precio habitual.</span><br>':'')+L('Último',c=>c.price&&c.qty?`${$$(c.price)} · <b>${$$(c.price/qb(c))} por ${UB(c).d}</b>${c.deal?' <span class="tag">En oferta</span>':''}`:'sin precio'));
   const pr=done.filter(c=>c.price>0&&c.home>0);
   if(pr.length){const day=pr.reduce((s,c)=>s+c.price,0)/pr.reduce((s,c)=>s+c.home,0),span=diff(done[0].start,today());
-   let g=`Al día en casa: <b>${$$(day)}</b><br>`;
+   let g=`Al día: <b>${$$(day)}</b><br>`;
    const bought=(from,to)=>it.cycles.filter(c=>c.price>0&&c.start>from&&c.start<=to).reduce((s,c)=>s+c.price,0),t=today(),y1=add(t,-365);
    if(span>=365){const y=bought(y1,t);g+=`Al mes: <b>${$$(y/12)}</b><br>Este último año gastaste <b>${$$(y)}</b>`;
     if(span>=730){const p=bought(add(t,-730),y1);if(p>0){const q=Math.round((y/p-1)*100);g+=`<br>${q==0?'Lo mismo que':Math.abs(q)+'% '+(q>0?'más':'menos')+' que'} el año pasado (${$$(p)})`}}
@@ -221,22 +229,14 @@ function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.nam
   const fs=Object.entries(fm).sort((x,y)=>x[1]-y[1]);
   if(fs.length>1)h+=sec(I.star,'Qué formato te conviene',fs[0][1]==fs[1][1]?'Los dos te salen igual.':`<b>El de ${num(+fs[0][0],3)} ${BU(b.unit)}</b>: te sale ${$$(fs[1][1]-fs[0][1])} menos por ${UB(b).d}.`);
   if(!fin){const tg=target(b,cur),end=add(cur.start,tg+cur.away);
-  h+=sec(I.cal,'Cuándo comprar de nuevo',(end<today()?`Según el ciclo anterior, este ya debería estar por acabarse (fecha estimada: <b>${fd(end)}</b>).`:`Al ritmo del ciclo anterior, te duraría hasta el <b>${fd(end)}</b>.`)+' Cada día fuera corre la fecha.'+`</div>${gcal('Comprar '+it.name,end<today()?today():end)}<div>`)}
+  h+=sec(I.cal,'Cuándo comprar de nuevo',(end<today()?`Según el ciclo anterior, este ya debería estar por acabarse (fecha estimada: <b>${fd(end)}</b>).`:`Al ritmo del ciclo anterior, te duraría hasta el <b>${fd(end)}</b>.`)+`</div>${gcal('Comprar '+it.name,end<today()?today():end)}<div>`)}
   if(done.length<3)h+=sec(I.star,'Tu récord',`Aparece cuando tengas 3 ciclos terminados. Llevas ${done.length}.`);
   else{const byR=done.every(c=>rate(c)&&BU(c.unit)==BU(b.unit)),val=c=>byR?rate(c):c.home,s=done.map((c,i)=>({c,i})).sort((x,y)=>val(y.c)-val(x.c)),d=x=>`ciclo ${x.i+1} (${byR?num(val(x.c),1)+' días por '+UB(b).d:dias(x.c.home)})`;
    h+=sec(I.star,'Tu récord',`El que más te rindió: <b>${d(s[0])}</b><br>El que menos: <b>${d(s[s.length-1])}</b>`)}
   const all=fin?done:[...done,cur],mx=Math.max(1,...all.map(c=>c.total));
   h+=`<div class="k"><div class="h">${I.tr}Cuánto te ha durado</div><div class="bars">${all.map((c,i)=>({c,i})).reverse().map(({c,i})=>`<div><span>${c.total} d</span><u class="${c.end?'':'a'}" style="height:${Math.max(3,c.total/mx*135)}px"></u><span class="mut">${c.end?'Ciclo '+(i+1):'Actual'}</span></div>`).join('')}</div></div>`}
- h+=`<div class="k"><div class="h">${I.his}Historial de ciclos</div>${it.cycles.map((c,i)=>({c,i})).reverse().map(({c,i})=>{const k=cyc(c);return`<div class="ab"><span>Ciclo ${i+1}: ${fd(c.start)} → ${c.end?fd(c.end):'en curso'} · ${dias(k.total)}</span>${c.end?`<button class="ib" data-a="ecyc" data-i="${i}" aria-label="Editar ciclo ${i+1}">${I.edit}</button>`:''}</div>`}).join('')}</div>`;
- const aw=(c,ci)=>(it.cycles[ci].away||[]).map((x,j)=>`<div class="ab"><span>${x.kind} · ${dias(x.days)}</span><button class="ib" data-unaway="${ci}/${j}" aria-label="Quitar">${I.del}</button></div>`).join('');
- const n=it.cycles.length;
- h+=`<div class="k"><div class="h">${I.home}¿Estuviste fuera?</div>
-  <label>Motivo<select id="akind"><option>Estuve de turno</option><option>No estuve en casa</option></select></label>
-  <label>En qué ciclo<select id="acyc">${it.cycles.map((c,i)=>`<option value="${i}" ${i==n-1?'selected':''}>${c.end?'Ciclo '+(i+1)+' ('+fd(c.start)+')':'Actual'}</option>`).reverse().join('')}</select></label>
-  <div class="row">${[7,14,28].map(x=>`<button data-away="${x}">+ ${x} días</button>`).join('')}<button data-away="0">Otro</button></div>
-  ${it.cycles.map((c,i)=>(c.away||[]).length?`<label>${c.end?'Ciclo '+(i+1):'Actual'}</label>`+aw(c,i):'').reverse().join('')}
-  <p class="p mut" style="margin-top:10px;font-size:13px">Se descuentan del consumo. Márcalos solo si nadie más lo usó mientras no estabas.</p></div>
-  <button class="b g" data-a="prevc">Agregar un ciclo anterior</button>
+ h+=`<div class="k"><div class="h">${I.his}Historial de ciclos</div>${it.cycles.map((c,i)=>({c,i})).reverse().map(({c,i})=>{const k=cyc(c);return`<div class="ab"><span>Ciclo ${i+1}: ${fd(c.start)} → ${c.end?fd(c.end):'en curso'} · ${dias(k.total)}${c.deal?' <span class="tag">En oferta</span>':''}</span>${c.end?`<button class="ib" data-a="ecyc" data-i="${i}" aria-label="Editar ciclo ${i+1}">${I.edit}</button>`:''}</div>`}).join('')}</div>`;
+ h+=`<button class="b g" data-a="prevc">Agregar un ciclo anterior</button>
   ${fin?'<button class="b" data-a="newcyc">Empezar otro ciclo</button>':'<button class="b g" data-a="endat">Terminar en una fecha</button><button class="b" data-a="close">Se acabó / Empezar otro</button>'}`;
  app.innerHTML=h}
 function cycForm(it,i){const c=it.cycles[i];if(!c||!c.end)return go('ver/'+it.id);
@@ -244,7 +244,8 @@ function cycForm(it,i){const c=it.cycles[i];if(!c||!c.end)return go('ver/'+it.id
  <label>Fecha de término<input type="date" id="eend" value="${c.end}" max="${today()}"></label></div>
  <div class="k"><div class="h">${I.tag}Datos</div><label>Cantidad (opcional)<input id="eqty" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}"></label>
  <label>Unidad<select id="eunit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==c.unit?'selected':''}>${v}</option>`).join('')}</select></label>
- <label>Precio total en pesos (opcional)<input id="eprice" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label></div>
+ <label>Precio total en pesos (opcional)<input id="eprice" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label>
+ <label class="ck"><input type="checkbox" id="edeal" ${c.deal?'checked':''}>Lo encontré en oferta</label></div>
  <button class="b" data-a="doecyc" data-i="${i}">Guardar cambios</button>`}
 async function doEditCyc(it,i){const s=$('#estart').value,e=$('#eend').value,n=structuredClone(it),c=n.cycles[i],oldEnd=c.end,nx=n.cycles[i+1];
  if(!s||!e)return alert('Completa las dos fechas.');
@@ -253,9 +254,7 @@ async function doEditCyc(it,i){const s=$('#estart').value,e=$('#eend').value,n=s
   if(nx.end&&e>nx.end)return alert('El ciclo siguiente terminó el '+fd(nx.end)+', no puede partir después. No se guardó.');nx.start=e}
  const x=n.cycles.find((y,j)=>j!=i&&s<(y.end||'9999-12-31')&&e>y.start);
  if(x)return alert('Esas fechas se cruzan con otro ciclo ('+fd(x.start)+(x.end?' al '+fd(x.end):' en adelante')+'). No se guardó.');
- const aw=(c.away||[]).reduce((a,y)=>a+y.days,0);
- if(aw>diff(s,e))return alert('Ese ciclo tiene '+dias(aw)+' marcados fuera y ahora duraría '+dias(diff(s,e))+'. Ajusta los días fuera o las fechas.');
- Object.assign(c,{start:s,end:e,qty:+$('#eqty').value||0,unit:$('#eunit').value,price:+$('#eprice').value||0});
+ Object.assign(c,{start:s,end:e,qty:+$('#eqty').value||0,unit:$('#eunit').value,price:+$('#eprice').value||0,deal:$('#edeal').checked});
  await save(n);history.back()}
 function prevForm(it){
  app.innerHTML=head('Ciclo anterior: '+it.name)+`<div class="k"><div class="h">${I.cal}Fechas</div><label>Fecha de inicio<input type="date" id="pstart" max="${today()}"></label>
@@ -263,16 +262,14 @@ function prevForm(it){
  <div class="k"><div class="h">${I.tag}Datos</div><label>Cantidad (opcional)<input id="pqty" type="number" inputmode="decimal" min="0" step="any"></label>
  <label>Unidad<select id="punit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==(it.cycles[it.cycles.length-1].unit||'kg')?'selected':''}>${v}</option>`).join('')}</select></label>
  <label>Precio total en pesos (opcional)<input id="pprice" type="number" inputmode="numeric" min="0"></label>
- <label>Días fuera en ese ciclo (opcional)<input id="paway" type="number" inputmode="numeric" min="0"></label>
- <label>Motivo<select id="pkind"><option>Estuve de turno</option><option>No estuve en casa</option></select></label></div>
+ <label class="ck"><input type="checkbox" id="pdeal">Lo encontré en oferta</label></div>
  <button class="b" data-a="doprev">Guardar ciclo anterior</button>`}
-async function doPrev(it){const s=$('#pstart').value,e=$('#pend').value,n=structuredClone(it),aw=+$('#paway').value||0;
+async function doPrev(it){const s=$('#pstart').value,e=$('#pend').value,n=structuredClone(it);
  if(!s||!e)return alert('Completa las dos fechas.');
  if(e<s||e>today())return alert('La fecha de término debe estar entre el '+fd(s)+' y hoy.');
  const x=n.cycles.find(c=>s<(c.end||'9999-12-31')&&e>c.start);
  if(x)return alert('Esas fechas se cruzan con otro ciclo ('+fd(x.start)+(x.end?' al '+fd(x.end):' en adelante')+'). No se guardó.');
- if(aw>diff(s,e))return alert('No puedes descontar más días fuera de los que duró el ciclo ('+dias(diff(s,e))+').');
- const c={start:s,end:e,qty:+$('#pqty').value||0,unit:$('#punit').value,price:+$('#pprice').value||0,away:aw>0?[{kind:$('#pkind').value,days:aw}]:[]};
+ const c={start:s,end:e,qty:+$('#pqty').value||0,unit:$('#punit').value,price:+$('#pprice').value||0,deal:$('#pdeal').checked,away:[]};
  let i=n.cycles.findIndex(y=>y.start>=e);if(i<0)i=n.cycles[n.cycles.length-1].end?n.cycles.length:n.cycles.length-1;
  n.cycles.splice(i,0,c);await save(n);history.back()}
 function endForm(it){const c=it.cycles[it.cycles.length-1];
@@ -282,32 +279,32 @@ function endForm(it){const c=it.cycles[it.cycles.length-1];
 async function doEnd(it){const e=$('#tend').value,n=structuredClone(it),c=n.cycles[n.cycles.length-1];
  if(!e)return alert('Elige la fecha.');
  if(c.end||e<c.start||e>today())return alert('La fecha de término debe estar entre el '+fd(c.start)+' y hoy.');
- const aw=(c.away||[]).reduce((a,y)=>a+y.days,0);
- if(aw>diff(c.start,e))return alert('Ese ciclo tiene '+dias(aw)+' marcados fuera y con esa fecha duraría '+dias(diff(c.start,e))+'. Ajusta los días fuera o la fecha.');
  c.end=e;await save(n);history.back()}
 function newCycForm(it){const c=it.cycles[it.cycles.length-1];if(!c.end)return go('ver/'+it.id);
  app.innerHTML=head('Empezar otro: '+it.name)+`<div class="k"><div class="h">${I.tag}El nuevo</div><label>Fecha de inicio<input type="date" id="ns" value="${today()}" min="${c.end}"></label>
  <label>Cantidad (opcional)<input id="nq" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}"></label>
  <label>Unidad<select id="nu">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==c.unit?'selected':''}>${v}</option>`).join('')}</select></label>
- <label>Precio total en pesos (opcional)<input id="np" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label></div>
+ <label>Precio total en pesos (opcional)<input id="np" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label>
+ <label class="ck"><input type="checkbox" id="nd">Lo encontré en oferta</label></div>
  <button class="b" data-a="donew">Empezar ciclo</button>`}
 async function doNew(it){const s=$('#ns').value,n=structuredClone(it),c=n.cycles[n.cycles.length-1];
  if(!s)return alert('Elige la fecha de inicio.');
  if(!c.end||s<c.end)return alert('El nuevo no puede partir antes de que terminara el anterior ('+fd(c.end)+').');
- n.cycles.push({start:s,qty:+$('#nq').value||0,unit:$('#nu').value,price:+$('#np').value||0,away:[]});await save(n);history.back()}
+ n.cycles.push({start:s,qty:+$('#nq').value||0,unit:$('#nu').value,price:+$('#np').value||0,deal:$('#nd').checked,away:[]});await save(n);history.back()}
 function closeForm(it){const c=it.cycles[it.cycles.length-1];
  app.innerHTML=head('Se acabó: '+it.name)+`<div class="k"><div class="h">${I.cal}Cerrar este ciclo</div><label>¿Qué día se acabó?<input type="date" id="end" value="${today()}" min="${c.start}" max="${today()}" disabled></label>
  <label class="ck"><input type="checkbox" id="chg">Cambiar fechas</label></div>
  <div class="k"><div class="h">${I.tag}El nuevo</div><label>Fecha de inicio<input type="date" id="nstart" value="${today()}" disabled></label>
  <label>Cantidad (opcional)<input id="nqty" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}"></label>
  <label>Unidad<select id="nunit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==c.unit?'selected':''}>${v}</option>`).join('')}</select></label>
- <label>Precio total en pesos (opcional)<input id="nprice" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label></div>
+ <label>Precio total en pesos (opcional)<input id="nprice" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label>
+ <label class="ck"><input type="checkbox" id="ndeal">Lo encontré en oferta</label></div>
  <button class="b" data-a="doclose">Guardar y empezar otro</button>`}
 async function doClose(it){const e=$('#end').value,s=$('#nstart').value,n=structuredClone(it),c=n.cycles[n.cycles.length-1];
  if(!e||!s)return alert('Completa las fechas.');
  if(e<c.start||e>today())return alert('La fecha de término debe estar entre el '+fd(c.start)+' y hoy.');
  if(s<e)return alert('El nuevo no puede partir antes de que se acabe el anterior.');
- c.end=e;n.cycles.push({start:s,qty:+$('#nqty').value||0,unit:$('#nunit').value,price:+$('#nprice').value||0,away:[]});
+ c.end=e;n.cycles.push({start:s,qty:+$('#nqty').value||0,unit:$('#nunit').value,price:+$('#nprice').value||0,deal:$('#ndeal').checked,away:[]});
  await save(n);history.back()}
 function detailRun(it){const v=view(it);let h=head(it.name,actions(it))+card(it,'div');
  if(it.desc)h+=sec(I.cal,'Descripción',esc(it.desc));
@@ -332,20 +329,16 @@ function valid(x){return x&&typeof x.id=='string'&&typeof x.name=='string'&&(x.p
 async function importar(f){if(!f)return;let d;try{d=JSON.parse(await f.text())}catch{return alert('Ese archivo no es un respaldo válido.')}
  if(d?.app!='contador-de-dias'||!Array.isArray(d.items)||!d.items.every(valid))return alert('Ese archivo no es un respaldo válido.');
  if(items.length&&!confirm(`Esto reemplaza tus ${items.length} contadores actuales por los ${d.items.length} del respaldo. ¿Continuar?`))return;
- const clean=d.items.map(x=>({...x,sz:szOf(x),zm:zmOf(x),tc:tcOf(x),tl:tlOf(x),dm:dmOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
+ const clean=d.items.map(x=>({...x,sz:szOf(x),zm:zmOf(x),tc:tcOf(x),tl:tlOf(x),dm:dmOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,deal:!!c.deal,away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
  try{await write(s=>{s.clear();clean.forEach(x=>s.put(x))})}catch(e){return alert('No se pudo importar: '+e)}
  if(d.tam in HS){TAM=d.tam;try{localStorage.setItem('contador-tam',TAM)}catch{}}items=clean;setPend(0);alert('Respaldo importado.');history.back()}
 
-document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],[data-id],[data-tab],[data-cat],[data-type],[data-away],[data-unaway]');if(!el)return;
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],[data-id],[data-tab],[data-cat],[data-type]');if(!el)return;
  const d=el.dataset,it=items.find(x=>x.id==location.hash.split('/')[1]);
  if(d.id){if(el.tagName=='BUTTON')go('ver/'+d.id);return}
  if(d.tab){tab=d.tab;return render()}
  if(d.cat){cat=d.cat;return render()}
  if(d.type){F.type=d.type;return paintForm()}
- if(d.away!==undefined){let n=+d.away||parseInt(prompt('¿Cuántos días estuviste fuera?'));if(!(n>0))return;
-  const c=structuredClone(it),cy=c.cycles[+$('#acyc').value],k=cyc(cy);if(k.away+n>k.total)return alert(`Ese ciclo lleva ${dias(k.total)} y ya tiene ${k.away} marcados fuera. No puedes descontar más días de los que duró.`);
-  (cy.away=cy.away||[]).push({kind:$('#akind').value,days:n});await save(c);return render()}
- if(d.unaway){if(!confirm('¿Quitar estos días fuera?'))return;const c=structuredClone(it),[i,j]=d.unaway.split('/');c.cycles[i].away.splice(j,1);await save(c);return render()}
  switch(d.a){
   case'back':return history.length>1?history.back():go('');
   case'new':return go('nuevo');
@@ -375,8 +368,10 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'export':return exportar();
   case'import':return $('#fImp').click();}
 });
-document.addEventListener('change',e=>{const t=e.target;if(t.id=='done')paintForm();if(t.id=='chg'){$('#end').disabled=!t.checked;$('#nstart').disabled=!t.checked}});
-document.addEventListener('input',e=>{const t=e.target;if(t.id=='px'||t.id=='py'){F[t.id]=+t.value;paintForm()}if(t.id=='zm'){F.zm=+t.value;paintForm()}if(t.id=='tcp'){F.tc=t.value;paintForm()}if(t.id=='tl'||t.id=='dm'){F[t.id]=+t.value;paintForm()}if(t.dataset.sz){F.sz[t.dataset.sz]=+t.value;paintForm()}if(t.id=='name'&&F)paintForm();if(['d1','d2','dx'].includes(t.id))calcTools()});
+document.addEventListener('change',e=>{const t=e.target;if(t.id=='unit'&&!NXT&&$('#nu'))$('#nu').value=t.value;if(t.id=='nu')NXT=true;
+ if(t.id=='done'&&t.checked&&!NXT&&$('#nu')){$('#nq').value=$('#qty').value;$('#nu').value=$('#unit').value;$('#np').value=$('#price').value}
+ if(t.id=='done')paintForm();if(t.id=='chg'){$('#end').disabled=!t.checked;$('#nstart').disabled=!t.checked}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id=='nq'||t.id=='np')NXT=true;if((t.id=='qty'||t.id=='price')&&!NXT&&$('#nq')){$('#nq').value=$('#qty').value;$('#np').value=$('#price').value}if(t.id=='px'||t.id=='py'){F[t.id]=+t.value;paintForm()}if(t.id=='zm'){F.zm=+t.value;paintForm()}if(t.id=='tcp'){F.tc=t.value;paintForm()}if(t.id=='tl'||t.id=='dm'){F[t.id]=+t.value;paintForm()}if(t.dataset.sz){F.sz[t.dataset.sz]=+t.value;paintForm()}if(t.id=='name'&&F)paintForm();if(['d1','d2','dx'].includes(t.id))calcTools()});
 let DR=null;
 document.addEventListener('pointerdown',e=>{const p=e.target.closest('#prev');if(p&&F?.photo)DR={x:e.clientX,y:e.clientY,px:F.px,py:F.py,w:p.clientWidth,h:p.clientHeight}});
 document.addEventListener('pointermove',e=>{if(!DR)return;const cl=v=>Math.round(Math.min(100,Math.max(0,v)));
