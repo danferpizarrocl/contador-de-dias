@@ -118,6 +118,7 @@ function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.p
   <button class="opt" data-type="run"><b>Solo avanzar</b><small>Ver cuántos días llevas o faltan. Ej: skin, un hábito, un cumpleaños</small></button></div>
  <div class="k"><div class="h">${I.img}Imagen</div><div class="c" id="prev" style="margin:0;width:100%"></div>
   <div class="row"><button data-a="gal">Galería</button><button data-a="cam">Cámara</button><button data-a="nophoto">Quitar</button></div>
+  <button class="b g" data-a="google" style="margin:10px 0 0;width:100%">Buscar en Google</button>
   <label>Encuadre horizontal<input type="range" id="px" value="${F.px}"></label><label>Encuadre vertical<input type="range" id="py" value="${F.py}"></label>
   <label>Alto de la tarjeta<input type="range" data-sz="h" min="150" max="400" value="${F.sz.h}"></label>
   <label>Tamaño del nombre<input type="range" data-sz="sn" min="12" max="44" value="${F.sz.sn}"></label>
@@ -250,6 +251,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'theme':{const t=document.documentElement.dataset.t=='l'?'d':'l';document.documentElement.dataset.t=t;try{localStorage.setItem('contador-tema',t)}catch{}return render()}
   case'gal':return $('#fGal').click();
   case'cam':return $('#fCam').click();
+  case'google':window.open('https://www.google.com/search?tbm=isch&q='+encodeURIComponent($('#name').value.trim()),'_blank','noopener');return;
   case'nophoto':F.photo='';return paintForm();
   case'save':return saveForm();
   case'edit':return go('editar/'+it.id);
