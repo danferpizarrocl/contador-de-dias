@@ -112,6 +112,7 @@ function render(){const [p,id]=location.hash.slice(1).split('/'),it=items.find(x
  if(p=='editar'&&it)return form(it);
  if(p=='ver'&&it)return it.type=='cmp'?detailCmp(it):detailRun(it);
  if(p=='cerrar'&&it)return closeForm(it);
+ if(p=='anterior'&&it)return prevForm(it);
  if(p=='herramientas')return tools();
  homeView()}
 function homeView(){const l=document.documentElement.dataset.t=='l';
@@ -150,11 +151,15 @@ function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.p
   <label id="lrep">Repetición<select id="rep">${Object.entries(REP).map(([k,v])=>`<option value="${k}" ${k==(it?.rep||'no')?'selected':''}>${v}</option>`).join('')}</select></label>
   <div id="cmpf"><label>Cantidad (opcional)<input id="qty" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}" placeholder="Ej: 2"></label>
   <label>Unidad<select id="unit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==(c.unit||'kg')?'selected':''}>${v}</option>`).join('')}</select></label>
-  <label>Precio total en pesos (opcional)<input id="price" type="number" inputmode="numeric" min="0" value="${c.price||''}" placeholder="Ej: 2400"></label></div>
+  <label>Precio total en pesos (opcional)<input id="price" type="number" inputmode="numeric" min="0" value="${c.price||''}" placeholder="Ej: 2400"></label>
+  ${it?'':`<label class="ck"><input type="checkbox" id="done">Este ciclo ya terminó</label>
+  <div id="donef" hidden><label>Fecha de término<input type="date" id="fend" max="${today()}"></label>
+  <label>Inicio del siguiente (opcional)<input type="date" id="fnxt"></label>
+  <p class="p mut" style="font-size:13px;margin-top:8px">Si lo dejas vacío, el siguiente parte el día que terminó este.</p></div>`}</div>
  </div><button class="b" data-a="save">Guardar</button>`;
  paintForm()}
 function paintForm(){document.querySelectorAll('[data-type]').forEach(b=>b.classList.toggle('on',b.dataset.type==F.type));
- $('#cmpf').hidden=F.type!='cmp';$('#lrep').hidden=F.type!='run';$('#ldate').textContent=F.type=='cmp'?'Fecha de inicio':'Fecha';
+ $('#cmpf').hidden=F.type!='cmp';if($('#donef'))$('#donef').hidden=!$('#done').checked;$('#lrep').hidden=F.type!='run';$('#ldate').textContent=F.type=='cmp'?'Fecha de inicio':'Fecha';
  const p=$('#prev'),z=F.sz;p.style.cssText='margin:0;width:100%;min-height:'+z.h+'px;'+bg(F)+';'+tx(F);p.innerHTML=cardIn({name:$('#name')?.value.trim()},z,'66 días','Texto de ejemplo')}
 async function saveForm(){const name=$('#name').value.trim(),date=$('#date').value;
  if(!date)return alert('Elige una fecha.');
@@ -162,7 +167,13 @@ async function saveForm(){const name=$('#name').value.trim(),date=$('#date').val
  Object.assign(it,{name,sz:{...F.sz},type:F.type,photo:F.photo,px:F.px,py:F.py,zm:F.zm,tc:F.tc,tl:F.tl,dm:F.dm,cat:$('#cat').value,desc:$('#desc').value.trim()});
  if(F.type=='cmp'){const d={start:date,qty:+$('#qty').value||0,unit:$('#unit').value,price:+$('#price').value||0},prev=it.cycles[it.cycles.length-2];
   if(prev&&date<prev.end)return alert('La fecha de inicio no puede ser anterior al término del ciclo pasado ('+fd(prev.end)+').');
-  if(it.cycles.length)Object.assign(it.cycles[it.cycles.length-1],d);else it.cycles.push({...d,away:[]});
+  const fin=!old&&$('#done')?.checked;
+  if(fin){const e=$('#fend').value,nx=$('#fnxt').value||e;
+   if(!e)return alert('Elige la fecha de término.');
+   if(e<date||e>today())return alert('La fecha de término debe estar entre el '+fd(date)+' y hoy.');
+   if(nx<e)return alert('El siguiente no puede partir antes de que termine este ciclo.');
+   it.cycles.push({...d,end:e,away:[]},{start:nx,qty:0,unit:d.unit,price:0,away:[]})}
+  else if(it.cycles.length)Object.assign(it.cycles[it.cycles.length-1],d);else it.cycles.push({...d,away:[]});
   it.date=it.date||date;it.rep='no'}
  else{it.date=date;it.rep=$('#rep').value}
  it.tries=it.tries||[];
@@ -220,11 +231,31 @@ function detailCmp(it){const{done,cur}=parts(it);let h=head(it.name,actions(it))
   <div class="row">${[7,14,28].map(x=>`<button data-away="${x}">+ ${x} días</button>`).join('')}<button data-away="0">Otro</button></div>
   ${it.cycles.map((c,i)=>(c.away||[]).length?`<label>${c.end?'Ciclo '+(i+1):'Actual'}</label>`+aw(c,i):'').join('')}
   <p class="p mut" style="margin-top:10px;font-size:13px">Se descuentan del consumo. Márcalos solo si nadie más lo usó mientras no estabas.</p></div>
+  <button class="b g" data-a="prevc">Agregar un ciclo anterior</button>
   <button class="b" data-a="close">Se acabó / Empezar otro</button>`;
  app.innerHTML=h}
+function prevForm(it){
+ app.innerHTML=head('Ciclo anterior: '+it.name)+`<div class="k"><div class="h">${I.cal}Fechas</div><label>Fecha de inicio<input type="date" id="pstart" max="${today()}"></label>
+ <label>Fecha de término<input type="date" id="pend" max="${today()}"></label></div>
+ <div class="k"><div class="h">${I.tag}Datos</div><label>Cantidad (opcional)<input id="pqty" type="number" inputmode="decimal" min="0" step="any"></label>
+ <label>Unidad<select id="punit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==(it.cycles[it.cycles.length-1].unit||'kg')?'selected':''}>${v}</option>`).join('')}</select></label>
+ <label>Precio total en pesos (opcional)<input id="pprice" type="number" inputmode="numeric" min="0"></label>
+ <label>Días fuera en ese ciclo (opcional)<input id="paway" type="number" inputmode="numeric" min="0"></label>
+ <label>Motivo<select id="pkind"><option>Estuve de turno</option><option>No estuve en casa</option></select></label></div>
+ <button class="b" data-a="doprev">Guardar ciclo anterior</button>`}
+async function doPrev(it){const s=$('#pstart').value,e=$('#pend').value,n=structuredClone(it),aw=+$('#paway').value||0;
+ if(!s||!e)return alert('Completa las dos fechas.');
+ if(e<s||e>today())return alert('La fecha de término debe estar entre el '+fd(s)+' y hoy.');
+ const x=n.cycles.find(c=>s<(c.end||'9999-12-31')&&e>c.start);
+ if(x)return alert('Esas fechas se cruzan con otro ciclo ('+fd(x.start)+(x.end?' al '+fd(x.end):' en adelante')+'). No se guardó.');
+ if(aw>diff(s,e))return alert('No puedes descontar más días fuera de los que duró el ciclo ('+dias(diff(s,e))+').');
+ const c={start:s,end:e,qty:+$('#pqty').value||0,unit:$('#punit').value,price:+$('#pprice').value||0,away:aw>0?[{kind:$('#pkind').value,days:aw}]:[]};
+ let i=n.cycles.findIndex(y=>y.start>=e);if(i<0)i=n.cycles.length-1;
+ n.cycles.splice(i,0,c);await save(n);history.back()}
 function closeForm(it){const c=it.cycles[it.cycles.length-1];
- app.innerHTML=head('Se acabó: '+it.name)+`<div class="k"><div class="h">${I.cal}Cerrar este ciclo</div><label>¿Qué día se acabó?<input type="date" id="end" value="${today()}" min="${c.start}" max="${today()}"></label></div>
- <div class="k"><div class="h">${I.tag}El nuevo</div><label>Fecha de inicio<input type="date" id="nstart" value="${today()}"></label>
+ app.innerHTML=head('Se acabó: '+it.name)+`<div class="k"><div class="h">${I.cal}Cerrar este ciclo</div><label>¿Qué día se acabó?<input type="date" id="end" value="${today()}" min="${c.start}" max="${today()}" disabled></label>
+ <label class="ck"><input type="checkbox" id="chg">Cambiar fechas</label></div>
+ <div class="k"><div class="h">${I.tag}El nuevo</div><label>Fecha de inicio<input type="date" id="nstart" value="${today()}" disabled></label>
  <label>Cantidad (opcional)<input id="nqty" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}"></label>
  <label>Unidad<select id="nunit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==c.unit?'selected':''}>${v}</option>`).join('')}</select></label>
  <label>Precio total en pesos (opcional)<input id="nprice" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label></div>
@@ -288,11 +319,14 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'del':if(confirm(`¿Eliminar "${it.name}" con todo su historial? No se puede deshacer.`)){await write(s=>s.delete(it.id));items=items.filter(x=>x.id!=it.id);setPend(pend()+1);go('')}return;
   case'close':if(parts(it).cur.start>today())return alert('Este ciclo todavía no parte.');return go('cerrar/'+it.id);
   case'doclose':return doClose(it);
+  case'prevc':return go('anterior/'+it.id);
+  case'doprev':return doPrev(it);
   case'cut':if(confirm('¿Se cortó la racha? Se guarda este intento y el contador parte de cero hoy.')){const c=structuredClone(it);(c.tries=c.tries||[]).push({start:c.date,end:today()});c.date=today();await save(c);render()}return;
   case'later':later=true;return render();
   case'export':return exportar();
   case'import':return $('#fImp').click();}
 });
+document.addEventListener('change',e=>{const t=e.target;if(t.id=='done')paintForm();if(t.id=='chg'){$('#end').disabled=!t.checked;$('#nstart').disabled=!t.checked}});
 document.addEventListener('input',e=>{const t=e.target;if(t.id=='px'||t.id=='py'){F[t.id]=+t.value;paintForm()}if(t.id=='zm'){F.zm=+t.value;paintForm()}if(t.id=='tcp'){F.tc=t.value;paintForm()}if(t.id=='tl'||t.id=='dm'){F[t.id]=+t.value;paintForm()}if(t.dataset.sz){F.sz[t.dataset.sz]=+t.value;paintForm()}if(t.id=='name'&&F)paintForm();if(['d1','d2','dx'].includes(t.id))calcTools()});
 let DR=null;
 document.addEventListener('pointerdown',e=>{const p=e.target.closest('#prev');if(p&&F?.photo)DR={x:e.clientX,y:e.clientY,px:F.px,py:F.py,w:p.clientWidth,h:p.clientHeight}});
