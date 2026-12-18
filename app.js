@@ -80,7 +80,8 @@ function ymd(a,b){let [y,m,d]=a.split('-').map(Number);const [Y,M,Dd]=b.split('-
  const at=k=>{const last=new Date(Date.UTC(y,m-1+k+1,0)).getUTCDate();return iso(new Date(Date.UTC(y,m-1+k,Math.min(d,last))))};
  if(at(months)>b)months--;const r=diff(at(months),b),yy=Math.floor(months/12),mm=months%12,o=[];
  if(yy)o.push(yy+(yy==1?' año':' años'));if(mm)o.push(mm+(mm==1?' mes':' meses'));if(r||!o.length)o.push(dias(r));return o.join(', ')}
-const bg=it=>it.photo?`background-image:linear-gradient(#0006,#0006),url(${it.photo});background-position:${it.px??50}% ${it.py??50}%`:'';
+const zmOf=it=>Math.min(300,Math.max(100,+it?.zm||100));
+const bg=it=>it.photo?`--bi:url(${it.photo});--px:${it.px??50}%;--py:${it.py??50}%;--z:${zmOf(it)/100}`:'';
 const SZ={h:230,sn:19,sd:38,ss:13};
 const szOf=it=>{const o={...SZ};for(const k in SZ){const n=+it?.sz?.[k];if(n>0&&n<1000)o[k]=n}return o};
 const cardIn=(it,z,n,sub,up)=>`${it.name?`<div class="m" style="font-size:${z.sn}px">${esc(it.name)}</div>`:''}<div class="n" style="font-size:${z.sd}px">${n}</div>${sub?`${it.name?'<i></i>':''}<div class="s" style="font-size:${z.ss}px">${esc(sub)}</div>`:''}`;
@@ -110,15 +111,16 @@ function homeView(){const l=document.documentElement.dataset.t=='l';
  backupUI()}
 
 let F;
-function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.px??50,py:it?.py??50,sz:szOf(it)};
+function form(it){F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'',px:it?.px??50,py:it?.py??50,zm:zmOf(it),sz:szOf(it)};
  const c=it?.cycles?.[it.cycles.length-1]||{};
  app.innerHTML=head(it?'Editar contador':'Nuevo contador')+`
  <div class="k"><div class="h">${I.tr}¿Qué quieres hacer?</div>
   <button class="opt" data-type="cmp"><b>Comparar con el anterior</b><small>Algo que se acaba y vuelves a empezar. Ej: avena, gas, arroz</small></button>
   <button class="opt" data-type="run"><b>Solo avanzar</b><small>Ver cuántos días llevas o faltan. Ej: skin, un hábito, un cumpleaños</small></button></div>
  <div class="k"><div class="h">${I.img}Imagen</div><div class="c" id="prev" style="margin:0;width:100%"></div>
-  <div class="row"><button data-a="gal">Galería</button><button data-a="cam">Cámara</button><button data-a="nophoto">Quitar</button></div>
+  <div class="row"><button data-a="gal">Galería</button><button data-a="cam">Cámara</button><button data-a="rot">Girar</button><button data-a="nophoto">Quitar</button></div>
   <label>Encuadre horizontal<input type="range" id="px" value="${F.px}"></label><label>Encuadre vertical<input type="range" id="py" value="${F.py}"></label>
+  <label>Acercar<input type="range" id="zm" min="100" max="300" step="5" value="${F.zm}"></label>
   <label>Alto de la tarjeta<input type="range" data-sz="h" min="150" max="400" value="${F.sz.h}"></label>
   <label>Tamaño del nombre<input type="range" data-sz="sn" min="12" max="44" value="${F.sz.sn}"></label>
   <label>Tamaño de los días<input type="range" data-sz="sd" min="20" max="80" value="${F.sz.sd}"></label>
@@ -140,7 +142,7 @@ function paintForm(){document.querySelectorAll('[data-type]').forEach(b=>b.class
 async function saveForm(){const name=$('#name').value.trim(),date=$('#date').value;
  if(!date)return alert('Elige una fecha.');
  const old=items.find(x=>x.id==F.id),it=old?structuredClone(old):{id:crypto.randomUUID(),cycles:[]};
- Object.assign(it,{name,sz:{...F.sz},type:F.type,photo:F.photo,px:F.px,py:F.py,cat:$('#cat').value,desc:$('#desc').value.trim()});
+ Object.assign(it,{name,sz:{...F.sz},type:F.type,photo:F.photo,px:F.px,py:F.py,zm:F.zm,cat:$('#cat').value,desc:$('#desc').value.trim()});
  if(F.type=='cmp'){const d={start:date,qty:+$('#qty').value||0,unit:$('#unit').value,price:+$('#price').value||0},prev=it.cycles[it.cycles.length-2];
   if(prev&&date<prev.end)return alert('La fecha de inicio no puede ser anterior al término del ciclo pasado ('+fd(prev.end)+').');
   if(it.cycles.length)Object.assign(it.cycles[it.cycles.length-1],d);else it.cycles.push({...d,away:[]});
@@ -229,7 +231,7 @@ function valid(x){return x&&typeof x.id=='string'&&typeof x.name=='string'&&(x.p
 async function importar(f){if(!f)return;let d;try{d=JSON.parse(await f.text())}catch{return alert('Ese archivo no es un respaldo válido.')}
  if(d?.app!='contador-de-dias'||!Array.isArray(d.items)||!d.items.every(valid))return alert('Ese archivo no es un respaldo válido.');
  if(items.length&&!confirm(`Esto reemplaza tus ${items.length} contadores actuales por los ${d.items.length} del respaldo. ¿Continuar?`))return;
- const clean=d.items.map(x=>({...x,sz:szOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
+ const clean=d.items.map(x=>({...x,sz:szOf(x),zm:zmOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
  try{await write(s=>{s.clear();clean.forEach(x=>s.put(x))})}catch(e){return alert('No se pudo importar: '+e)}
  items=clean;setPend(0);alert('Respaldo importado.');history.back()}
 
@@ -250,6 +252,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'theme':{const t=document.documentElement.dataset.t=='l'?'d':'l';document.documentElement.dataset.t=t;try{localStorage.setItem('contador-tema',t)}catch{}return render()}
   case'gal':return $('#fGal').click();
   case'cam':return $('#fCam').click();
+  case'rot':{if(!F.photo)return;const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');cv.width=im.height;cv.height=im.width;const c=cv.getContext('2d');c.translate(cv.width,0);c.rotate(Math.PI/2);c.drawImage(im,0,0);F.photo=cv.toDataURL('image/jpeg',.85);F.px=F.py=50;$('#px').value=50;$('#py').value=50;paintForm()};im.src=F.photo;return}
   case'nophoto':F.photo='';return paintForm();
   case'save':return saveForm();
   case'edit':return go('editar/'+it.id);
@@ -261,7 +264,13 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'export':return exportar();
   case'import':return $('#fImp').click();}
 });
-document.addEventListener('input',e=>{const t=e.target;if(t.id=='px'||t.id=='py'){F[t.id]=+t.value;paintForm()}if(t.dataset.sz){F.sz[t.dataset.sz]=+t.value;paintForm()}if(t.id=='name'&&F)paintForm();if(['d1','d2','dx'].includes(t.id))calcTools()});
+document.addEventListener('input',e=>{const t=e.target;if(t.id=='px'||t.id=='py'){F[t.id]=+t.value;paintForm()}if(t.id=='zm'){F.zm=+t.value;paintForm()}if(t.dataset.sz){F.sz[t.dataset.sz]=+t.value;paintForm()}if(t.id=='name'&&F)paintForm();if(['d1','d2','dx'].includes(t.id))calcTools()});
+let DR=null;
+document.addEventListener('pointerdown',e=>{const p=e.target.closest('#prev');if(p&&F?.photo)DR={x:e.clientX,y:e.clientY,px:F.px,py:F.py,w:p.clientWidth,h:p.clientHeight}});
+document.addEventListener('pointermove',e=>{if(!DR)return;const cl=v=>Math.round(Math.min(100,Math.max(0,v)));
+ F.px=cl(DR.px-(e.clientX-DR.x)/DR.w*100);F.py=cl(DR.py-(e.clientY-DR.y)/DR.h*100);
+ const p=$('#prev');p.style.setProperty('--px',F.px+'%');p.style.setProperty('--py',F.py+'%');$('#px').value=F.px;$('#py').value=F.py});
+for(const k of['pointerup','pointercancel'])document.addEventListener(k,()=>{DR=null});
 for(const id of['fGal','fCam'])$('#'+id).onchange=e=>{readPhoto(e.target.files[0]);e.target.value=''};
 $('#fImp').onchange=e=>{importar(e.target.files[0]);e.target.value=''};
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
