@@ -205,7 +205,7 @@ function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.nam
  if(!b)h+=sec(I.tr,'Análisis','Aún no hay con qué comparar. El análisis aparece cuando termines este ciclo.');
  else if(!a)h+=sec(I.tr,'Análisis',(fin?'Tienes un solo ciclo terminado. La comparación aparece cuando empieces y termines otro.':'Ya tienes un ciclo terminado. La comparación completa aparece cuando termines el actual.'));
  else{const v=verdict(a,b);h+=`<div class="k v" style="--vc:${v.color}"><b class="t">${v.t}</b><div class="p">${esc(v.s)}</div></div>`}
- if(b){const L=(n,f)=>(a?`Anterior: ${f(a)}<br>`:'')+`${n}: ${f(b)}`;
+ if(b){const L=(n,f)=>`${n}: ${f(b)}`+(a?`<br>Anterior: ${f(a)}`:'');
   h+=sec(I.calc,'Cuánto duró',L('Último',c=>`<b>${dias(c.total)}</b>${c.away?`, ${c.home} en casa`:''}${c.qty?` (${num(c.qty,2)} ${c.unit})`:''}`));
   if(rate(b))h+=sec(I.his,'Consumo',L('Último',c=>{const x=UB(c);return rate(c)?`<b>${num(qb(c)*x.f/c.home,x.f==1?2:0)} ${x.sub} al día</b> · 1 ${x.d} = ${num(rate(c),1)} días`:'sin cantidad'}));
   if(b.price&&b.qty)h+=sec(I.tag,'Precio',L('Último',c=>c.price&&c.qty?`${$$(c.price)} · <b>${$$(c.price/qb(c))} por ${UB(c).d}</b>`:'sin precio'));
@@ -226,15 +226,15 @@ function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.nam
   else{const byR=done.every(c=>rate(c)&&BU(c.unit)==BU(b.unit)),val=c=>byR?rate(c):c.home,s=done.map((c,i)=>({c,i})).sort((x,y)=>val(y.c)-val(x.c)),d=x=>`ciclo ${x.i+1} (${byR?num(val(x.c),1)+' días por '+UB(b).d:dias(x.c.home)})`;
    h+=sec(I.star,'Tu récord',`El que más te rindió: <b>${d(s[0])}</b><br>El que menos: <b>${d(s[s.length-1])}</b>`)}
   const all=fin?done:[...done,cur],mx=Math.max(1,...all.map(c=>c.total));
-  h+=`<div class="k"><div class="h">${I.tr}Cuánto te ha durado</div><div class="bars">${all.map((c,i)=>`<div><span>${c.total} d</span><u class="${c.end?'':'a'}" style="height:${Math.max(3,c.total/mx*135)}px"></u><span class="mut">${c.end?'Ciclo '+(i+1):'Actual'}</span></div>`).join('')}</div></div>`}
- h+=`<div class="k"><div class="h">${I.his}Historial de ciclos</div>${it.cycles.map((c,i)=>{const k=cyc(c);return`<div class="ab"><span>Ciclo ${i+1}: ${fd(c.start)} → ${c.end?fd(c.end):'en curso'} · ${dias(k.total)}</span>${c.end?`<button class="ib" data-a="ecyc" data-i="${i}" aria-label="Editar ciclo ${i+1}">${I.edit}</button>`:''}</div>`}).join('')}</div>`;
+  h+=`<div class="k"><div class="h">${I.tr}Cuánto te ha durado</div><div class="bars">${all.map((c,i)=>({c,i})).reverse().map(({c,i})=>`<div><span>${c.total} d</span><u class="${c.end?'':'a'}" style="height:${Math.max(3,c.total/mx*135)}px"></u><span class="mut">${c.end?'Ciclo '+(i+1):'Actual'}</span></div>`).join('')}</div></div>`}
+ h+=`<div class="k"><div class="h">${I.his}Historial de ciclos</div>${it.cycles.map((c,i)=>({c,i})).reverse().map(({c,i})=>{const k=cyc(c);return`<div class="ab"><span>Ciclo ${i+1}: ${fd(c.start)} → ${c.end?fd(c.end):'en curso'} · ${dias(k.total)}</span>${c.end?`<button class="ib" data-a="ecyc" data-i="${i}" aria-label="Editar ciclo ${i+1}">${I.edit}</button>`:''}</div>`}).join('')}</div>`;
  const aw=(c,ci)=>(it.cycles[ci].away||[]).map((x,j)=>`<div class="ab"><span>${x.kind} · ${dias(x.days)}</span><button class="ib" data-unaway="${ci}/${j}" aria-label="Quitar">${I.del}</button></div>`).join('');
  const n=it.cycles.length;
  h+=`<div class="k"><div class="h">${I.home}¿Estuviste fuera?</div>
   <label>Motivo<select id="akind"><option>Estuve de turno</option><option>No estuve en casa</option></select></label>
   <label>En qué ciclo<select id="acyc">${it.cycles.map((c,i)=>`<option value="${i}" ${i==n-1?'selected':''}>${c.end?'Ciclo '+(i+1)+' ('+fd(c.start)+')':'Actual'}</option>`).reverse().join('')}</select></label>
   <div class="row">${[7,14,28].map(x=>`<button data-away="${x}">+ ${x} días</button>`).join('')}<button data-away="0">Otro</button></div>
-  ${it.cycles.map((c,i)=>(c.away||[]).length?`<label>${c.end?'Ciclo '+(i+1):'Actual'}</label>`+aw(c,i):'').join('')}
+  ${it.cycles.map((c,i)=>(c.away||[]).length?`<label>${c.end?'Ciclo '+(i+1):'Actual'}</label>`+aw(c,i):'').reverse().join('')}
   <p class="p mut" style="margin-top:10px;font-size:13px">Se descuentan del consumo. Márcalos solo si nadie más lo usó mientras no estabas.</p></div>
   <button class="b g" data-a="prevc">Agregar un ciclo anterior</button>
   ${fin?'<button class="b" data-a="newcyc">Empezar otro ciclo</button>':'<button class="b g" data-a="endat">Terminar en una fecha</button><button class="b" data-a="close">Se acabó / Empezar otro</button>'}`;
