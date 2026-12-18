@@ -113,6 +113,8 @@ function render(){const [p,id]=location.hash.slice(1).split('/'),it=items.find(x
  if(p=='ver'&&it)return it.type=='cmp'?detailCmp(it):detailRun(it);
  if(p=='cerrar'&&it)return closeForm(it);
  if(p=='anterior'&&it)return prevForm(it);
+ if(p=='terminar'&&it)return endForm(it);
+ if(p=='nuevociclo'&&it)return newCycForm(it);
  if(p=='ciclo'&&it)return cycForm(it,+location.hash.split('/')[2]);
  if(p=='herramientas')return tools();
  homeView()}
@@ -167,6 +169,7 @@ async function saveForm(){const name=$('#name').value.trim(),date=$('#date').val
  const old=items.find(x=>x.id==F.id),it=old?structuredClone(old):{id:crypto.randomUUID(),cycles:[]};
  Object.assign(it,{name,sz:{...F.sz},type:F.type,photo:F.photo,px:F.px,py:F.py,zm:F.zm,tc:F.tc,tl:F.tl,dm:F.dm,cat:$('#cat').value,desc:$('#desc').value.trim()});
  if(F.type=='cmp'){const d={start:date,qty:+$('#qty').value||0,unit:$('#unit').value,price:+$('#price').value||0},prev=it.cycles[it.cycles.length-2];
+  const lc=it.cycles[it.cycles.length-1];if(lc?.end&&date>lc.end)return alert('La fecha de inicio no puede ser posterior al término de este ciclo ('+fd(lc.end)+').');
   if(prev&&date<prev.end)return alert('La fecha de inicio no puede ser anterior al término del ciclo pasado ('+fd(prev.end)+').');
   const fin=!old&&$('#done')?.checked;
   if(fin){const e=$('#fend').value,nx=$('#fnxt').value||e;
@@ -193,14 +196,14 @@ function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home,pct=t?Math.
  if(cur.price&&t)g+=`<br>Si dura lo que dura la meta, te saldría <b>${$$(cur.price/t)} al día</b> en casa.`;
  const c=l>0?'#8d8d8d':'#4c9a2a';
  return sec(I.tr,'Análisis del ciclo actual',g)+`<div class="k v" style="--vc:${c}"><b class="t">${l>0?'Por ahora: todavía no lo iguala':'Por ahora: ya lo igualó o lo superó'}</b><div class="p">Es provisional: cambia mientras el ciclo avanza. El análisis completo sale cuando termines este ciclo.</div></div>`}
-function detailCmp(it){const{done,cur}=parts(it);let h=head(it.name,actions(it))+card(it,'div');
+function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.name,actions(it))+card(it,'div');
  if(it.desc)h+=sec(I.cal,'Descripción',esc(it.desc));
  const u=UNITS[cur.unit]||UNITS.kg;
- h+=sec(I.his,'Ciclo actual',`Partió el <b>${fd(cur.start)}</b><br>Llevas <b>${dias(cur.total)}</b>${cur.away?`, ${cur.home} en casa`:''}${cur.qty?`<br>Cantidad: <b>${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit}</b>`:''}${cur.price?`<br>Precio: <b>${$$(cur.price)}</b>`:''}`);
+ h+=fin?sec(I.his,'Terminado',`Partió el <b>${fd(cur.start)}</b><br>Terminó el <b>${fd(cur.end)}</b><br>Duró <b>${dias(cur.total)}</b>${cur.away?`, ${cur.home} en casa`:''}`):sec(I.his,'Ciclo actual',`Partió el <b>${fd(cur.start)}</b><br>Llevas <b>${dias(cur.total)}</b>${cur.away?`, ${cur.home} en casa`:''}${cur.qty?`<br>Cantidad: <b>${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit}</b>`:''}${cur.price?`<br>Precio: <b>${$$(cur.price)}</b>`:''}`);
  const b=done[done.length-1],a=done[done.length-2];
- if(b&&cur.start<=today())h+=curAnalysis(b,cur);
+ if(b&&!fin&&cur.start<=today())h+=curAnalysis(b,cur);
  if(!b)h+=sec(I.tr,'Análisis','Aún no hay con qué comparar. El análisis aparece cuando termines este ciclo.');
- else if(!a)h+=sec(I.tr,'Análisis','Ya tienes un ciclo terminado. La comparación completa aparece cuando termines el actual.');
+ else if(!a)h+=sec(I.tr,'Análisis',(fin?'Tienes un solo ciclo terminado. La comparación aparece cuando empieces y termines otro.':'Ya tienes un ciclo terminado. La comparación completa aparece cuando termines el actual.'));
  else{const v=verdict(a,b);h+=`<div class="k v" style="--vc:${v.color}"><b class="t">${v.t}</b><div class="p">${esc(v.s)}</div></div>`}
  if(b){const L=(n,f)=>(a?`Anterior: ${f(a)}<br>`:'')+`${n}: ${f(b)}`;
   h+=sec(I.calc,'Cuánto duró',L('Último',c=>`<b>${dias(c.total)}</b>${c.away?`, ${c.home} en casa`:''}${c.qty?` (${num(c.qty,2)} ${c.unit})`:''}`));
@@ -217,12 +220,12 @@ function detailCmp(it){const{done,cur}=parts(it);let h=head(it.name,actions(it))
   const fm={};done.filter(c=>c.price>0&&c.qty>0&&BU(c.unit)==BU(b.unit)).forEach(c=>fm[qb(c)]=c.price/qb(c));
   const fs=Object.entries(fm).sort((x,y)=>x[1]-y[1]);
   if(fs.length>1)h+=sec(I.star,'Qué formato te conviene',fs[0][1]==fs[1][1]?'Los dos te salen igual.':`<b>El de ${num(+fs[0][0],3)} ${BU(b.unit)}</b>: te sale ${$$(fs[1][1]-fs[0][1])} menos por ${UB(b).d}.`);
-  const tg=target(b,cur),end=add(cur.start,tg+cur.away);
-  h+=sec(I.cal,'Cuándo comprar de nuevo',(end<today()?`Según el ciclo anterior, este ya debería estar por acabarse (fecha estimada: <b>${fd(end)}</b>).`:`Al ritmo del ciclo anterior, te duraría hasta el <b>${fd(end)}</b>.`)+' Cada día fuera corre la fecha.'+`</div>${gcal('Comprar '+it.name,end<today()?today():end)}<div>`);
+  if(!fin){const tg=target(b,cur),end=add(cur.start,tg+cur.away);
+  h+=sec(I.cal,'Cuándo comprar de nuevo',(end<today()?`Según el ciclo anterior, este ya debería estar por acabarse (fecha estimada: <b>${fd(end)}</b>).`:`Al ritmo del ciclo anterior, te duraría hasta el <b>${fd(end)}</b>.`)+' Cada día fuera corre la fecha.'+`</div>${gcal('Comprar '+it.name,end<today()?today():end)}<div>`)}
   if(done.length<3)h+=sec(I.star,'Tu récord',`Aparece cuando tengas 3 ciclos terminados. Llevas ${done.length}.`);
   else{const byR=done.every(c=>rate(c)&&BU(c.unit)==BU(b.unit)),val=c=>byR?rate(c):c.home,s=done.map((c,i)=>({c,i})).sort((x,y)=>val(y.c)-val(x.c)),d=x=>`ciclo ${x.i+1} (${byR?num(val(x.c),1)+' días por '+UB(b).d:dias(x.c.home)})`;
    h+=sec(I.star,'Tu récord',`El que más te rindió: <b>${d(s[0])}</b><br>El que menos: <b>${d(s[s.length-1])}</b>`)}
-  const all=[...done,cur],mx=Math.max(1,...all.map(c=>c.total));
+  const all=fin?done:[...done,cur],mx=Math.max(1,...all.map(c=>c.total));
   h+=`<div class="k"><div class="h">${I.tr}Cuánto te ha durado</div><div class="bars">${all.map((c,i)=>`<div><span>${c.total} d</span><u class="${c.end?'':'a'}" style="height:${Math.max(3,c.total/mx*135)}px"></u><span class="mut">${c.end?'Ciclo '+(i+1):'Actual'}</span></div>`).join('')}</div></div>`}
  h+=`<div class="k"><div class="h">${I.his}Historial de ciclos</div>${it.cycles.map((c,i)=>{const k=cyc(c);return`<div class="ab"><span>Ciclo ${i+1}: ${fd(c.start)} → ${c.end?fd(c.end):'en curso'} · ${dias(k.total)}</span>${c.end?`<button class="ib" data-a="ecyc" data-i="${i}" aria-label="Editar ciclo ${i+1}">${I.edit}</button>`:''}</div>`}).join('')}</div>`;
  const aw=(c,ci)=>(it.cycles[ci].away||[]).map((x,j)=>`<div class="ab"><span>${x.kind} · ${dias(x.days)}</span><button class="ib" data-unaway="${ci}/${j}" aria-label="Quitar">${I.del}</button></div>`).join('');
@@ -234,7 +237,7 @@ function detailCmp(it){const{done,cur}=parts(it);let h=head(it.name,actions(it))
   ${it.cycles.map((c,i)=>(c.away||[]).length?`<label>${c.end?'Ciclo '+(i+1):'Actual'}</label>`+aw(c,i):'').join('')}
   <p class="p mut" style="margin-top:10px;font-size:13px">Se descuentan del consumo. Márcalos solo si nadie más lo usó mientras no estabas.</p></div>
   <button class="b g" data-a="prevc">Agregar un ciclo anterior</button>
-  <button class="b" data-a="close">Se acabó / Empezar otro</button>`;
+  ${fin?'<button class="b" data-a="newcyc">Empezar otro ciclo</button>':'<button class="b g" data-a="endat">Terminar en una fecha</button><button class="b" data-a="close">Se acabó / Empezar otro</button>'}`;
  app.innerHTML=h}
 function cycForm(it,i){const c=it.cycles[i];if(!c||!c.end)return go('ver/'+it.id);
  app.innerHTML=head('Editar ciclo '+(i+1)+': '+it.name)+`<div class="k"><div class="h">${I.cal}Fechas</div><label>Fecha de inicio<input type="date" id="estart" value="${c.start}" max="${today()}"></label>
@@ -270,8 +273,28 @@ async function doPrev(it){const s=$('#pstart').value,e=$('#pend').value,n=struct
  if(x)return alert('Esas fechas se cruzan con otro ciclo ('+fd(x.start)+(x.end?' al '+fd(x.end):' en adelante')+'). No se guardó.');
  if(aw>diff(s,e))return alert('No puedes descontar más días fuera de los que duró el ciclo ('+dias(diff(s,e))+').');
  const c={start:s,end:e,qty:+$('#pqty').value||0,unit:$('#punit').value,price:+$('#pprice').value||0,away:aw>0?[{kind:$('#pkind').value,days:aw}]:[]};
- let i=n.cycles.findIndex(y=>y.start>=e);if(i<0)i=n.cycles.length-1;
+ let i=n.cycles.findIndex(y=>y.start>=e);if(i<0)i=n.cycles[n.cycles.length-1].end?n.cycles.length:n.cycles.length-1;
  n.cycles.splice(i,0,c);await save(n);history.back()}
+function endForm(it){const c=it.cycles[it.cycles.length-1];
+ app.innerHTML=head('Terminar: '+it.name)+`<div class="k"><div class="h">${I.cal}Terminar este ciclo</div><label>¿Qué día terminó?<input type="date" id="tend" value="${today()}" min="${c.start}" max="${today()}"></label>
+ <p class="p mut" style="font-size:13px;margin-top:8px">No se abre un ciclo nuevo. Después puedes tocar "Empezar otro ciclo".</p></div>
+ <button class="b" data-a="doend">Terminar ciclo</button>`}
+async function doEnd(it){const e=$('#tend').value,n=structuredClone(it),c=n.cycles[n.cycles.length-1];
+ if(!e)return alert('Elige la fecha.');
+ if(c.end||e<c.start||e>today())return alert('La fecha de término debe estar entre el '+fd(c.start)+' y hoy.');
+ const aw=(c.away||[]).reduce((a,y)=>a+y.days,0);
+ if(aw>diff(c.start,e))return alert('Ese ciclo tiene '+dias(aw)+' marcados fuera y con esa fecha duraría '+dias(diff(c.start,e))+'. Ajusta los días fuera o la fecha.');
+ c.end=e;await save(n);history.back()}
+function newCycForm(it){const c=it.cycles[it.cycles.length-1];if(!c.end)return go('ver/'+it.id);
+ app.innerHTML=head('Empezar otro: '+it.name)+`<div class="k"><div class="h">${I.tag}El nuevo</div><label>Fecha de inicio<input type="date" id="ns" value="${today()}" min="${c.end}"></label>
+ <label>Cantidad (opcional)<input id="nq" type="number" inputmode="decimal" min="0" step="any" value="${c.qty||''}"></label>
+ <label>Unidad<select id="nu">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==c.unit?'selected':''}>${v}</option>`).join('')}</select></label>
+ <label>Precio total en pesos (opcional)<input id="np" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label></div>
+ <button class="b" data-a="donew">Empezar ciclo</button>`}
+async function doNew(it){const s=$('#ns').value,n=structuredClone(it),c=n.cycles[n.cycles.length-1];
+ if(!s)return alert('Elige la fecha de inicio.');
+ if(!c.end||s<c.end)return alert('El nuevo no puede partir antes de que terminara el anterior ('+fd(c.end)+').');
+ n.cycles.push({start:s,qty:+$('#nq').value||0,unit:$('#nu').value,price:+$('#np').value||0,away:[]});await save(n);history.back()}
 function closeForm(it){const c=it.cycles[it.cycles.length-1];
  app.innerHTML=head('Se acabó: '+it.name)+`<div class="k"><div class="h">${I.cal}Cerrar este ciclo</div><label>¿Qué día se acabó?<input type="date" id="end" value="${today()}" min="${c.start}" max="${today()}" disabled></label>
  <label class="ck"><input type="checkbox" id="chg">Cambiar fechas</label></div>
@@ -341,6 +364,10 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'doclose':return doClose(it);
   case'prevc':return go('anterior/'+it.id);
   case'doprev':return doPrev(it);
+  case'endat':if(parts(it).cur.start>today())return alert('Este ciclo todavía no parte.');return go('terminar/'+it.id);
+  case'doend':return doEnd(it);
+  case'newcyc':return go('nuevociclo/'+it.id);
+  case'donew':return doNew(it);
   case'ecyc':return go('ciclo/'+it.id+'/'+d.i);
   case'doecyc':return doEditCyc(it,+d.i);
   case'cut':if(confirm('¿Se cortó la racha? Se guarda este intento y el contador parte de cero hoy.')){const c=structuredClone(it);(c.tries=c.tries||[]).push({start:c.date,end:today()});c.date=today();await save(c);render()}return;
