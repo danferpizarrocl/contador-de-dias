@@ -193,8 +193,10 @@ function readPhoto(file){if(!file)return;const u=URL.createObjectURL(file),im=ne
  im.onerror=()=>alert('No se pudo leer esa imagen.');im.src=u}
 
 const actions=it=>`<button class="ib" data-a="edit" aria-label="Editar">${I.edit}</button><button class="ib" data-a="del" aria-label="Eliminar">${I.del}</button>`;
-function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home,pct=t?Math.round(cur.home/t*100):0,adj=sameQ(prev,cur)&&rate(prev)&&qb(prev)!=qb(cur);
- let g=`Llevas <b>${dias(cur.total)}</b>.<br>Para igualar al anterior necesitas <b>${dias(t)}</b>${adj?` (ajustado a tus ${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit})`:''}. Vas en el <b>${pct}%</b>.<br>`;
+function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home,pct=t?Math.round(cur.home/t*100):0,adj=sameQ(prev,cur)&&rate(prev)&&qb(prev)!=qb(cur),
+ un=c=>`${num(c.qty,2)} ${c.unit=='un'?'unidades':c.unit}`,
+ ref=!(sameQ(prev,cur)&&rate(prev))?'':adj?`El anterior fue de <b>${un(prev)}</b> y duró <b>${dias(prev.home)}</b> (${num(rate(prev),1)} días por ${UB(cur).d}). Con tus <b>${un(cur)}</b>, eso equivale a ${dias(t)}.<br>`:`El anterior también fue de <b>${un(prev)}</b> y duró <b>${dias(prev.home)}</b>.<br>`;
+ let g=`Llevas <b>${dias(cur.total)}</b>.<br>Para igualar al anterior necesitas <b>${dias(t)}</b>.<br>${ref}Vas en el <b>${pct}%</b>.<br>`;
  g+=l>0?`Te faltan <b>${dias(l)}</b>. Al ritmo normal lo igualarías el <b>${fd(add(cur.start,t+cur.away))}</b>.`:l==0?'Hoy lo igualas.':`Ya lo superaste por <b>${dias(-l)}</b>.`;
  const ux=UB(cur);
  if(cur.price&&cur.qty&&prev.price&&prev.qty&&BU(cur.unit)==BU(prev.unit)){const a=cur.price/qb(cur),b=prev.price/qb(prev),d=Math.round(a-b);
