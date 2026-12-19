@@ -28,7 +28,7 @@ moon:ic('<path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/>'),
 img:ic('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
 edit:ic('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'),
 del:ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>')};
-const CATS=['Alimentación','Casa','Personal','Otros'];
+const CATS=['Alimentación','Supermercado','Casa','Personal','Otros'];
 const UNITS={kg:{d:'kilo',sub:'g',f:1000},g:{d:'gramo',sub:'g',f:1,k:.001,base:'kg'},L:{d:'litro',sub:'ml',f:1000},ml:{d:'mililitro',sub:'ml',f:1,k:.001,base:'L'},un:{d:'unidad',sub:'un',f:1}};
 const REP={no:'Sin recordatorio',sem:'Semanal',mes:'Mensual',ano:'Anual'};
 
@@ -208,10 +208,11 @@ function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home,pct=t?Math.
  if(cur.price&&t)g+=`<br>Si dura lo que dura la meta, te saldría <b>${$$(cur.price/t)} al día</b>.`;
  const c=l>0?'#8d8d8d':'#4c9a2a';
  return sec(I.tr,'Análisis del ciclo actual',g)+`<div class="k v" style="--vc:${c}"><b class="t">${l>0?'Por ahora: todavía no lo iguala':'Por ahora: ya lo igualó o lo superó'}</b><div class="p">Es provisional: cambia mientras el ciclo avanza. El análisis completo sale cuando termines este ciclo.</div></div>`}
+const SUP=it=>it.cat=='Supermercado',PP=it=>{const y=it.cycles[it.cycles.length-2];return y?.price>0?y.price:0};
 function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.name,actions(it))+card(it,'div');
  if(it.desc)h+=sec(I.cal,'Descripción',esc(it.desc));
  const u=UNITS[cur.unit]||UNITS.kg;
- h+=fin?sec(I.his,'Terminado',`Partió el <b>${fd(cur.start)}</b><br>Terminó el <b>${fd(cur.end)}</b><br>Duró <b>${dias(cur.total)}</b>`):sec(I.his,'Ciclo actual',`Partió el <b>${fd(cur.start)}</b><br>Llevas <b>${dias(cur.total)}</b>${cur.qty?`<br>Cantidad: <b>${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit}</b>`:''}${cur.price?`<br>Precio: <b>${$$(cur.price)}</b>${cur.deal?' <span class="tag">En oferta</span>':''}`:''}`);
+ h+=fin?sec(I.his,'Terminado',`Partió el <b>${fd(cur.start)}</b><br>Terminó el <b>${fd(cur.end)}</b><br>Duró <b>${dias(cur.total)}</b>`):sec(I.his,'Ciclo actual',`Partió el <b>${fd(cur.start)}</b><br>Llevas <b>${dias(cur.total)}</b>${cur.qty?`<br>Cantidad: <b>${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit}</b>`:''}${cur.price?`<br>${SUP(it)&&PP(it)?'Total pagado':'Precio'}: <b>${$$(cur.price)}</b>${SUP(it)&&PP(it)?` (anterior ${$$(PP(it))})`:''}${cur.deal?' <span class="tag">En oferta</span>':''}`:''}`);
  const b=done[done.length-1],a=done[done.length-2];
  if(b&&!fin&&cur.start<=today())h+=curAnalysis(b,cur);
  if(!b)h+=sec(I.tr,'Análisis','Aún no hay con qué comparar. El análisis aparece cuando termines este ciclo.');
@@ -219,6 +220,7 @@ function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.nam
  else{const v=verdict(a,b);h+=`<div class="k v" style="--vc:${v.color}"><b class="t">${v.t}</b><div class="p">${esc(v.s)}</div></div>`}
  if(b){const L=(n,f)=>`${n}: ${f(b)}`+(a?`<br>Anterior: ${f(a)}`:'');
   h+=sec(I.calc,'Cuánto duró',L('Último',c=>`<b>${dias(c.total)}</b>${c.qty?` (${num(c.qty,2)} ${c.unit})`:''}`));
+  if(SUP(it)){const n=it.cycles.length,x=it.cycles[n-1],y=it.cycles[n-2];if(x?.price>0&&y?.price>0){const d=x.price-y.price,pc=Math.abs(d/y.price*100);h+=sec(I.calc,'Total de la compra',`Último: <b>${$$(x.price)}</b>${x.deal?' <span class="tag">En oferta</span>':''}<br>Anterior: <b>${$$(y.price)}</b>${y.deal?' <span class="tag">En oferta</span>':''}<br>`+(d==0?'Igual que el anterior.':`Diferencia: <b>${d>0?'+':'-'}${$$(Math.abs(d))}</b> (${num(pc,1)}% ${d>0?'más':'menos'})`))}}
   if(rate(b))h+=sec(I.his,'Consumo',L('Último',c=>{const x=UB(c);return rate(c)?`<b>${num(qb(c)*x.f/c.home,x.f==1?2:0)} ${x.sub} al día</b> · 1 ${x.d} = ${num(rate(c),1)} días`:'sin cantidad'}));
   if(b.price&&b.qty)h+=sec(I.tag,'Precio',(b.deal||a?.deal?'<span class="mut">Un ciclo en oferta no refleja el precio habitual.</span><br>':'')+L('Último',c=>c.price&&c.qty?`${$$(c.price)} · <b>${$$(c.price/qb(c))} por ${UB(c).d}</b>${c.deal?' <span class="tag">En oferta</span>':''}`:'sin precio'));
   const pr=done.filter(c=>c.price>0&&c.home>0);
