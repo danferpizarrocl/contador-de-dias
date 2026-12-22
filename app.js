@@ -14,7 +14,7 @@ const $$=x=>'$'+num(Math.round(x));
 const dias=n=>num(n)+(n==1?' día':' días');
 const P='fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 const ic=p=>`<svg width="22" height="22" viewBox="0 0 24 24" ${P} aria-hidden="true">${p}</svg>`;
-const I={bag:ic('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>'),back:ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+const I={pie:ic('<path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>'),bag:ic('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>'),back:ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
 cloud:ic('<path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/>'),
 calc:ic('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 13h2M14 13h2M8 17h2M14 17h2"/>'),
 cal:ic('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
@@ -123,14 +123,29 @@ function render(){const [p,id]=location.hash.slice(1).split('/'),it=items.find(x
  if(p=='ciclo'&&it)return cycForm(it,+location.hash.split('/')[2]);
  if(p=='herramientas')return tools();
  homeView()}
+function gastoGraf(){
+ const L=items.filter(x=>x.type=='cmp').map(x=>({x,v:x.cycles.reduce((a,c)=>a+(+c.price>0?+c.price:0),0)})).filter(o=>o.v>0).sort((a,b)=>b.v-a.v),tot=L.reduce((a,o)=>a+o.v,0);
+ if(!L.length)return`<div class="k"><div class="h">${I.pie}Gasto por contador</div><p class="mut">Aún no hay precios anotados. Cuando anotes el precio de un ciclo, aparece aquí.</p></div>`;
+ const COL=['#e8a33d','#4f8fe6','#58b368','#d9534f','#9b6fd1','#2bb3b3','#c9c27a','#e0709a'],R=78,r=38,cx=100,cy=100;
+ let a0=-Math.PI/2,defs='',sl='';
+ L.forEach((o,i)=>{const a=o.v/tot*Math.PI*2,a1=a0+a,fill=o.x.photo?`url(#gp${i})`:COL[i%COL.length];
+  if(o.x.photo)defs+=`<pattern id="gp${i}" patternUnits="userSpaceOnUse" x="${cx-R}" y="${cy-R}" width="${R*2}" height="${R*2}"><image href="${o.x.photo}" width="${R*2}" height="${R*2}" preserveAspectRatio="xMidYMid slice"/></pattern>`;
+  if(L.length==1)sl+=`<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="${fill}" stroke-width="${R-r}"/>`;
+  else{const P=(q,t)=>[cx+q*Math.cos(t),cy+q*Math.sin(t)],[x0,y0]=P(R,a0),[x1,y1]=P(R,a1),[x2,y2]=P(r,a1),[x3,y3]=P(r,a0),big=a>Math.PI?1:0;
+   sl+=`<path d="M${x0},${y0} A${R},${R} 0 ${big} 1 ${x1},${y1} L${x2},${y2} A${r},${r} 0 ${big} 0 ${x3},${y3} Z" fill="${fill}" stroke="var(--card)" stroke-width="3"/>`}
+  a0=a1});
+ const th=(o,i)=>o.x.photo?`<img src="${o.x.photo}" alt="" style="width:38px;height:38px;border-radius:10px;object-fit:cover;flex:none">`:`<span style="width:38px;height:38px;border-radius:10px;flex:none;background:${COL[i%COL.length]}"></span>`;
+ const leg=L.map((o,i)=>`<button type="button" data-id="${o.x.id}" class="gl">${th(o,i)}<span class="gn">${o.x.name?esc(o.x.name):'Sin nombre'}</span><b>${$$(o.v)}</b><span class="mut gp">${Math.round(o.v/tot*100)}%</span></button>`).join('');
+ return`<div class="k"><div class="h">${I.pie}Gasto por contador</div><p class="mut" style="margin:0 0 8px;font-size:13px">Suma del precio de todos los ciclos de cada contador. Cada trozo lleva la imagen del contador.</p>
+<div style="display:flex;justify-content:center"><svg viewBox="0 0 200 200" width="240" role="img" aria-label="Gasto por contador"><defs>${defs}</defs>${sl}<text x="100" y="96" text-anchor="middle" font-size="11" fill="var(--mut)">Total</text><text x="100" y="114" text-anchor="middle" font-size="14" font-weight="700" fill="var(--tx)">${$$(tot)}</text></svg></div>${leg}</div>`}
 function homeView(){const l=document.documentElement.dataset.t=='l';
  const list=items.map(it=>({it,v:view(it)})).filter(x=>(tab=='pro')==x.v.up&&(cat=='Todos'||x.it.cat==cat)).sort((a,b)=>tab=='pro'?a.v.n-b.v.n:b.v.n-a.v.n);
  app.innerHTML=`<div class="top"><img src="icon-192.png" alt=""><div class="ti">${esc(NAME)}<small>Versión ${APP_VERSION}</small></div>
  <button class="ib" data-a="outall" aria-label="Días fuera">${I.bag}</button><button class="ib" data-a="theme" aria-label="Cambiar tema">${l?I.moon:I.sun}</button><button class="ib" data-a="tools" aria-label="Respaldo">${I.cloud}</button><button class="ib" data-a="tools" aria-label="Calculadora">${I.calc}</button></div>
- <div class="tabs"><button data-tab="ant" class="${tab=='ant'?'on':''}">ANTERIORES</button><button data-tab="pro" class="${tab=='pro'?'on':''}">PRÓXIMOS</button></div>
- <div class="chips">${['Todos',...CATS].map(c=>`<button data-cat="${c}" class="${c==cat?'on':''}">${c}</button>`).join('')}</div>
+ <div class="tabs"><button data-tab="ant" class="${tab=='ant'?'on':''}">ANTERIORES</button><button data-tab="pro" class="${tab=='pro'?'on':''}">PRÓXIMOS</button><button data-tab="gra" class="${tab=='gra'?'on':''}">GRÁFICOS</button></div>
+ ${tab=='gra'?gastoGraf():`<div class="chips">${['Todos',...CATS].map(c=>`<button data-cat="${c}" class="${c==cat?'on':''}">${c}</button>`).join('')}</div>
  ${list.map(x=>card(x.it)).join('')||'<p class="p mut" style="text-align:center;padding:50px 30px">No hay contadores aquí.<br>Toca + para crear uno.</p>'}
- <button class="fab" data-a="new" aria-label="Nuevo contador">+</button>`;
+ <button class="fab" data-a="new" aria-label="Nuevo contador">+</button>`}`;
  backupUI()}
 
 let F,NXT=false;
