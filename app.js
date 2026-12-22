@@ -125,21 +125,9 @@ function render(){const [p,id]=location.hash.slice(1).split('/'),it=items.find(x
  homeView()}
 const diasDe=x=>x.type=='cmp'?x.cycles.reduce((a,c)=>a+Math.max(0,cyc(c).total),0):(()=>{const v=view(x);return v.up?0:Math.max(0,v.n)})();
 function gastoGraf(){
- const dd=diasDe;
- const L=items.map(x=>({x,v:dd(x)})).filter(o=>o.v>0).sort((a,b)=>b.v-a.v),tot=L.reduce((a,o)=>a+o.v,0);
+ const L=items.map(x=>({x,v:diasDe(x)})).filter(o=>o.v>0).sort((a,b)=>a.v-b.v);
  if(!L.length)return`<div class="k"><div class="h">${I.pie}Días por contador</div><p class="mut">Aún no hay contadores con días. Cuando tengan días, aparecen aquí.</p></div>`;
- const COL=['#e8a33d','#4f8fe6','#58b368','#d9534f','#9b6fd1','#2bb3b3','#c9c27a','#e0709a'],R=78,r=38,cx=100,cy=100;
- let a0=-Math.PI/2,defs='',sl='';
- L.forEach((o,i)=>{const a=o.v/tot*Math.PI*2,a1=a0+a,fill=o.x.photo?`url(#gp${i})`:COL[i%COL.length];
-  if(o.x.photo)defs+=`<pattern id="gp${i}" patternUnits="userSpaceOnUse" x="${cx-R}" y="${cy-R}" width="${R*2}" height="${R*2}"><image href="${o.x.photo}" width="${R*2}" height="${R*2}" preserveAspectRatio="xMidYMid slice"/></pattern>`;
-  if(L.length==1)sl+=`<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="${fill}" stroke-width="${R-r}"/>`;
-  else{const P=(q,t)=>[cx+q*Math.cos(t),cy+q*Math.sin(t)],[x0,y0]=P(R,a0),[x1,y1]=P(R,a1),[x2,y2]=P(r,a1),[x3,y3]=P(r,a0),big=a>Math.PI?1:0;
-   sl+=`<path d="M${x0},${y0} A${R},${R} 0 ${big} 1 ${x1},${y1} L${x2},${y2} A${r},${r} 0 ${big} 0 ${x3},${y3} Z" fill="${fill}" stroke="var(--card)" stroke-width="3"/>`}
-  a0=a1});
- const th=(o,i)=>o.x.photo?`<img src="${o.x.photo}" alt="" style="width:38px;height:38px;border-radius:10px;object-fit:cover;flex:none">`:`<span style="width:38px;height:38px;border-radius:10px;flex:none;background:${COL[i%COL.length]}"></span>`;
- const leg=L.map((o,i)=>`<button type="button" data-id="${o.x.id}" class="gl">${th(o,i)}<span class="gn">${o.x.name?esc(o.x.name):'Sin nombre'}</span><b>${dias(o.v)}</b><span class="mut gp">${Math.round(o.v/tot*100)}%</span></button>`).join('');
- return`<div class="k"><div class="h">${I.pie}Días por contador</div><p class="mut" style="margin:0 0 8px;font-size:13px">Cuántos días lleva cada contador, sumando todos sus ciclos. Cada trozo lleva la imagen del contador.</p>
-<div style="display:flex;justify-content:center"><svg viewBox="0 0 200 200" width="240" role="img" aria-label="Días por contador"><defs>${defs}</defs>${sl}</svg></div>${leg}</div>${lineaGraf(L)}`}
+ return lineaGraf(L)}
 function lineaGraf(L){
  const COL=['#e8a33d','#4f8fe6','#58b368','#d9534f','#9b6fd1','#2bb3b3','#c9c27a','#e0709a'],mx=Math.max(...L.map(o=>o.v)),st=mx>200?100:mx>60?20:10,top=Math.ceil(mx/st)*st,X0=44,GAP=58,W=X0+L.length*GAP,T=34,B=170,H=B+14,Y=v=>B-(B-T)*v/top;
  let defs='',g='',pts=[];
@@ -148,7 +136,7 @@ function lineaGraf(L){
   if(o.x.photo)defs+=`<clipPath id="lc${i}"><circle cx="${x}" cy="${y}" r="15"/></clipPath>`});
  const dots=L.map((o,i)=>{const x=X0+GAP/2+i*GAP-4,y=Y(o.v),f=o.x.photo?`<image href="${o.x.photo}" x="${x-15}" y="${y-15}" width="30" height="30" preserveAspectRatio="xMidYMid slice" clip-path="url(#lc${i})"/>`:`<circle cx="${x}" cy="${y}" r="15" fill="${COL[i%COL.length]}"/>`;
   return`<a href="#ver/${esc(String(o.x.id))}" style="cursor:pointer">${f}<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="var(--tx)" stroke-width="2"/><text x="${x}" y="${y-21}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">${o.v}</text></a>`}).join('');
- return`<div class="k"><div class="h">${I.pie}Días por contador en línea</div><p class="mut" style="margin:0 0 8px;font-size:13px">Todos los contadores a la vez, del que más días lleva al que menos. Toca uno para abrirlo.</p>
+ return`<div class="k"><div class="h">${I.pie}Días por contador en línea</div><p class="mut" style="margin:0 0 8px;font-size:13px">Todos los contadores a la vez, del que menos días lleva al que más. Toca uno para abrirlo.</p>
 <div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Días por contador en línea"><defs>${defs}</defs>${g}<polyline points="${pts.join(' ')}" fill="none" stroke="var(--btn)" stroke-width="2.5" stroke-linejoin="round"/>${dots}</svg></div></div>`}
 function homeView(){const l=document.documentElement.dataset.t=='l';
  const list=items.map(it=>({it,v:view(it)})).filter(x=>(tab=='pro')==x.v.up&&(cat=='Todos'||x.it.cat==cat)).sort((a,b)=>tab=='pro'?a.v.n-b.v.n:b.v.n-a.v.n);
