@@ -70,6 +70,7 @@ function verdict(a,b){ // a anterior, b último terminado
  if(a.price>0&&b.price>0){const d=b.price-a.price;
   if(k=='good'&&d>0){t='Te rindió más, pero pagaste más';extra=b.home?` Por día te salió ${$$(b.price/b.home)}.`:''}
   else if(d>0)extra=` Pagaste ${$$(d)} más en total.`;else if(d<0)extra=` Pagaste ${$$(-d)} menos en total.`}
+ if(sameQ(a,b)&&a.price>0&&b.price>0){const d=Math.round(b.price/qb(b)-a.price/qb(a)),u=UB(b);extra+=d>0?` Pagaste ${$$(d)} más por ${u.d}.`:d<0?` Ahorraste ${$$(-d)} por ${u.d}.`:''}
  return{t,s:s+extra,color:{good:'#4c9a2a',bad:'#f44336',same:'#8d8d8d'}[k]}}
 function nextDate(it){const t=today(),s=it.date;if(s>=t||it.rep=='no')return s;
  if(it.rep=='sem')return add(s,Math.ceil(diff(s,t)/7)*7);
@@ -198,7 +199,9 @@ function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home;
  let g=`Llevas <b>${dias(cur.total)}</b>.<br>El anterior duró <b>${dias(prev.home)}</b>.<br>`;
  g+=l>0?`Te faltan <b>${dias(l)}</b> para igualarlo. Al ritmo normal lo igualarías el <b>${fd(add(cur.start,t+cur.away))}</b>.`:l==0?'Hoy lo igualas.':`Ya lo superaste por <b>${dias(-l)}</b>.`;
  if(cur.price>0&&prev.price>0){const d=cur.price-prev.price;
-  g+=`<br><br>Precio total: <b>${$$(cur.price)}</b> (antes ${$$(prev.price)}). ${d==0?'Igual que el anterior.':`Te sale <b>${$$(Math.abs(d))} ${d>0?'más caro':'más barato'}</b>.`}`}
+  g+=`<br><br>Precio total: <b>${$$(cur.price)}</b> (antes ${$$(prev.price)}). ${d==0?'Igual que el anterior.':`Te sale <b>${$$(Math.abs(d))} ${d>0?'más caro':'más barato'}</b>.`}`;
+  if(sameQ(prev,cur)){const ux=UB(cur),a=cur.price/qb(cur),b=prev.price/qb(prev),e=Math.round(a-b);
+   g+=`<br>Precio por ${ux.d}: <b>${$$(a)}</b> (antes ${$$(b)}). ${e==0?'Igual que el anterior.':`Te sale <b>${$$(Math.abs(e))} ${e>0?'más caro':'más barato'} por ${ux.d}</b>.`}`}}
  if(cur.deal)g+='<br>Este ciclo lo compraste en oferta: no es el precio habitual.';
  if(prev.deal)g+='<br>El anterior lo compraste en oferta, así que la comparación de precio puede salir más cara de lo normal.';
  if(cur.price&&t)g+=`<br>Si dura lo que dura la meta, te saldría <b>${$$(cur.price/t)} al día</b>.`;
@@ -217,7 +220,7 @@ function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.nam
  if(b){const L=(n,f)=>`${n}: ${f(b)}`+(a?`<br>Anterior: ${f(a)}`:'');
   h+=sec(I.calc,'Cuánto duró',L('Último',c=>`<b>${dias(c.total)}</b>${c.qty?` (${num(c.qty,2)} ${c.unit})`:''}`));
   if(SUP(it)){const n=it.cycles.length,x=it.cycles[n-1],y=it.cycles[n-2];if(x?.price>0&&y?.price>0){const d=x.price-y.price,pc=Math.abs(d/y.price*100);h+=sec(I.calc,'Total de la compra',`Último: <b>${$$(x.price)}</b>${x.deal?' <span class="tag">En oferta</span>':''}<br>Anterior: <b>${$$(y.price)}</b>${y.deal?' <span class="tag">En oferta</span>':''}<br>`+(d==0?'Igual que el anterior.':`Diferencia: <b>${d>0?'+':'-'}${$$(Math.abs(d))}</b> (${num(pc,1)}% ${d>0?'más':'menos'})`))}}
-  if(b.price)h+=sec(I.tag,'Precio',(b.deal||a?.deal?'<span class="mut">Un ciclo en oferta no refleja el precio habitual.</span><br>':'')+L('Último',c=>c.price?`<b>${$$(c.price)}</b>${c.deal?' <span class="tag">En oferta</span>':''}`:'sin precio'));
+  if(b.price)h+=sec(I.tag,'Precio',(b.deal||a?.deal?'<span class="mut">Un ciclo en oferta no refleja el precio habitual.</span><br>':'')+L('Último',c=>c.price?`<b>${$$(c.price)}</b>${c.qty>0?` · <b>${$$(c.price/qb(c))} por ${UB(c).d}</b>`:''}${c.deal?' <span class="tag">En oferta</span>':''}`:'sin precio'));
   const pr=done.filter(c=>c.price>0&&c.home>0);
   if(pr.length){const day=pr.reduce((s,c)=>s+c.price,0)/pr.reduce((s,c)=>s+c.home,0),span=diff(done[0].start,today());
    let g=`Al día: <b>${$$(day)}</b><br>`;
@@ -226,6 +229,9 @@ function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.nam
     if(span>=730){const p=bought(add(t,-730),y1);if(p>0){const q=Math.round((y/p-1)*100);g+=`<br>${q==0?'Lo mismo que':Math.abs(q)+'% '+(q>0?'más':'menos')+' que'} el año pasado (${$$(p)})`}}
    }else g+=`Al mes: <b>${$$(day*30)}</b> <span class="mut">estimado</span><br>Al año: <b>${$$(day*365)}</b> <span class="mut">estimado</span>`;
    h+=sec(I.tr,'Gasto a este ritmo',g)}
+  {const fm={};[...done,...(fin?[]:[cur])].filter(c=>c.price>0&&c.qty>0&&BU(c.unit)==BU(b.unit)).forEach(c=>fm[qb(c)]=c.price/qb(c));
+   const fs=Object.entries(fm).sort((x,y)=>x[1]-y[1]),f=q=>`El de <b>${num(+q,3)} ${BU(b.unit)}</b>`;
+   if(fs.length>1)h+=sec(I.star,'Qué formato te conviene',fs[0][1]==fs[fs.length-1][1]?'Todos te salen igual por '+UB(b).d+'.':`${f(fs[0][0])} es el más barato por ${UB(b).d} (${$$(fs[0][1])}).`+fs.slice(1).filter(x=>x[1]>fs[0][1]).map(x=>`<br>${f(x[0])} te sale ${$$(x[1]-fs[0][1])} más caro por ${UB(b).d}.`).join(''))}
   if(!fin){const tg=target(b,cur),end=add(cur.start,tg+cur.away);
   h+=sec(I.cal,'Cuándo comprar de nuevo',(end<today()?`Según el ciclo anterior, este ya debería estar por acabarse (fecha estimada: <b>${fd(end)}</b>).`:`Al ritmo del ciclo anterior, te duraría hasta el <b>${fd(end)}</b>.`)+`</div>${gcal('Comprar '+it.name,end<today()?today():end)}<div>`)}
   if(done.length<3)h+=sec(I.star,'Tu récord',`Aparece cuando tengas 3 ciclos terminados. Llevas ${done.length}.`);
