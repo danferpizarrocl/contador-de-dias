@@ -124,8 +124,9 @@ function render(){const [p,id]=location.hash.slice(1).split('/'),it=items.find(x
  if(p=='herramientas')return tools();
  homeView()}
 function gastoGraf(){
- const L=items.filter(x=>x.type=='cmp').map(x=>({x,v:x.cycles.reduce((a,c)=>a+(+c.price>0?+c.price:0),0)})).filter(o=>o.v>0).sort((a,b)=>b.v-a.v),tot=L.reduce((a,o)=>a+o.v,0);
- if(!L.length)return`<div class="k"><div class="h">${I.pie}Gasto por contador</div><p class="mut">Aún no hay precios anotados. Cuando anotes el precio de un ciclo, aparece aquí.</p></div>`;
+ const dd=x=>x.type=='cmp'?x.cycles.reduce((a,c)=>a+Math.max(0,cyc(c).total),0):(()=>{const v=view(x);return v.up?0:Math.max(0,v.n)})();
+ const L=items.map(x=>({x,v:dd(x)})).filter(o=>o.v>0).sort((a,b)=>b.v-a.v),tot=L.reduce((a,o)=>a+o.v,0);
+ if(!L.length)return`<div class="k"><div class="h">${I.pie}Días por contador</div><p class="mut">Aún no hay contadores con días. Cuando tengan días, aparecen aquí.</p></div>`;
  const COL=['#e8a33d','#4f8fe6','#58b368','#d9534f','#9b6fd1','#2bb3b3','#c9c27a','#e0709a'],R=78,r=38,cx=100,cy=100;
  let a0=-Math.PI/2,defs='',sl='';
  L.forEach((o,i)=>{const a=o.v/tot*Math.PI*2,a1=a0+a,fill=o.x.photo?`url(#gp${i})`:COL[i%COL.length];
@@ -135,9 +136,9 @@ function gastoGraf(){
    sl+=`<path d="M${x0},${y0} A${R},${R} 0 ${big} 1 ${x1},${y1} L${x2},${y2} A${r},${r} 0 ${big} 0 ${x3},${y3} Z" fill="${fill}" stroke="var(--card)" stroke-width="3"/>`}
   a0=a1});
  const th=(o,i)=>o.x.photo?`<img src="${o.x.photo}" alt="" style="width:38px;height:38px;border-radius:10px;object-fit:cover;flex:none">`:`<span style="width:38px;height:38px;border-radius:10px;flex:none;background:${COL[i%COL.length]}"></span>`;
- const leg=L.map((o,i)=>`<button type="button" data-id="${o.x.id}" class="gl">${th(o,i)}<span class="gn">${o.x.name?esc(o.x.name):'Sin nombre'}</span><b>${$$(o.v)}</b><span class="mut gp">${Math.round(o.v/tot*100)}%</span></button>`).join('');
- return`<div class="k"><div class="h">${I.pie}Gasto por contador</div><p class="mut" style="margin:0 0 8px;font-size:13px">Suma del precio de todos los ciclos de cada contador. Cada trozo lleva la imagen del contador.</p>
-<div style="display:flex;justify-content:center"><svg viewBox="0 0 200 200" width="240" role="img" aria-label="Gasto por contador"><defs>${defs}</defs>${sl}<text x="100" y="96" text-anchor="middle" font-size="11" fill="var(--mut)">Total</text><text x="100" y="114" text-anchor="middle" font-size="14" font-weight="700" fill="var(--tx)">${$$(tot)}</text></svg></div>${leg}</div>`}
+ const leg=L.map((o,i)=>`<button type="button" data-id="${o.x.id}" class="gl">${th(o,i)}<span class="gn">${o.x.name?esc(o.x.name):'Sin nombre'}</span><b>${dias(o.v)}</b><span class="mut gp">${Math.round(o.v/tot*100)}%</span></button>`).join('');
+ return`<div class="k"><div class="h">${I.pie}Días por contador</div><p class="mut" style="margin:0 0 8px;font-size:13px">Cuántos días lleva cada contador, sumando todos sus ciclos. Cada trozo lleva la imagen del contador.</p>
+<div style="display:flex;justify-content:center"><svg viewBox="0 0 200 200" width="240" role="img" aria-label="Días por contador"><defs>${defs}</defs>${sl}</svg></div>${leg}</div>`}
 function homeView(){const l=document.documentElement.dataset.t=='l';
  const list=items.map(it=>({it,v:view(it)})).filter(x=>(tab=='pro')==x.v.up&&(cat=='Todos'||x.it.cat==cat)).sort((a,b)=>tab=='pro'?a.v.n-b.v.n:b.v.n-a.v.n);
  app.innerHTML=`<div class="top"><img src="icon-192.png" alt=""><div class="ti">${esc(NAME)}<small>Versión ${APP_VERSION}</small></div>
