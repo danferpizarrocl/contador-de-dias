@@ -47,7 +47,9 @@ function okMsg(t){const e=document.createElement('div');e.className='okm';e.text
 async function save(it){try{await write(s=>s.put(it))}catch(e){alert('No se pudo guardar: '+e);throw e}const i=items.findIndex(x=>x.id==it.id);if(i<0)items.push(it);else items[i]=it;setPend(pend()+1)}
 
 // ---- cálculos
-function cyc(c){const end=c.end||today(),total=Math.max(0,diff(c.start,end));return{...c,total,away:0,home:total}} // los días fuera ya no se usan
+function cyc(c){const end=c.end||today(),total=Math.max(0,diff(c.start,end));return{...c,total,away:0,home:total,fuera:outDays(c)}} // 'away' ya no se usa; 'fuera' solo se anota (rangos en c.out)
+function outDays(c){const last=add(c.end||today(),-1),seen=new Set();for(const r of c.out||[]){const a=r.a<c.start?c.start:r.a,b=r.b>last?last:r.b;for(let d=a;d<=b;d=add(d,1))seen.add(d)}return seen.size}
+const fueraTxt=k=>k.fuera>0?`, ${num(k.fuera)} de ellos fuera de casa`:'';
 const BU=u=>UNITS[u]?.base||u,K=u=>UNITS[u]?.k||1,qb=c=>c.qty*K(c.unit),UB=c=>UNITS[BU(c.unit)]||UNITS.kg; // gramos se convierten a kilos
 const rate=c=>c.qty>0&&c.home>0?c.home/qb(c):null; // días en casa por unidad base
 function parts(it){const all=it.cycles.map(cyc);return{done:all.filter(c=>c.end),cur:all[all.length-1]}}
@@ -65,7 +67,7 @@ function verdict(a,b){ // a anterior, b último terminado
  const x=a.home?b.home/a.home:1;
  let k=x>1.05?'good':x<.95?'bad':'same', t, s;
  if(k=='same')t='Te rindió prácticamente igual que el anterior';else t=`Te rindió ${k=='good'?'más':'menos'} que el anterior`;
- s=`Te duró ${dias(b.home)}, antes ${dias(a.home)}.`;
+ s=`Te duró ${dias(b.home)}${fueraTxt(b)}, antes ${dias(a.home)}.`;
  let extra='';
  if(a.price>0&&b.price>0){const d=b.price-a.price;
   if(k=='good'&&d>0){t='Te rindió más, pero pagaste más';extra=b.home?` Por día te salió ${$$(b.price/b.home)}.`:''}
@@ -196,7 +198,7 @@ function readPhoto(file){if(!file)return;const u=URL.createObjectURL(file),im=ne
 
 const actions=it=>`<button class="ib" data-a="edit" aria-label="Editar">${I.edit}</button><button class="ib" data-a="del" aria-label="Eliminar">${I.del}</button>`;
 function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home;
- let g=`Llevas <b>${dias(cur.total)}</b>.<br>El anterior duró <b>${dias(prev.home)}</b>.<br>`;
+ let g=`Llevas <b>${dias(cur.total)}</b>${fueraTxt(cur)}.<br>El anterior duró <b>${dias(prev.home)}</b>.<br>`;
  g+=l>0?`Te faltan <b>${dias(l)}</b> para igualarlo. Al ritmo normal lo igualarías el <b>${fd(add(cur.start,t+cur.away))}</b>.`:l==0?'Hoy lo igualas.':`Ya lo superaste por <b>${dias(-l)}</b>.`;
  if(cur.price>0&&prev.price>0){const d=cur.price-prev.price;
   g+=`<br><br>Precio total: <b>${$$(cur.price)}</b> (antes ${$$(prev.price)}). ${d==0?'Igual que el anterior.':`Te sale <b>${$$(Math.abs(d))} ${d>0?'más caro':'más barato'}</b>.`}`;
@@ -208,17 +210,38 @@ function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home;
  const c=l>0?'#8d8d8d':'#4c9a2a';
  return sec(I.tr,'Análisis del ciclo actual',g)+`<div class="k v" style="--vc:${c}"><b class="t">${l>0?'Por ahora: todavía no lo iguala':'Por ahora: ya lo igualó o lo superó'}</b><div class="p">Es provisional: cambia mientras el ciclo avanza. El análisis completo sale cuando termines este ciclo.</div></div>`}
 const SUP=it=>it.cat=='Supermercado',PP=it=>{const y=it.cycles[it.cycles.length-2];return y?.price>0?y.price:0};
+function openOut(it){const cur=it.cycles[it.cycles.length-1];if(!cur||cur.end)return;
+ let R=(cur.out||[]).map(r=>({a:r.a,b:r.b})),P=null,V=(cur.start>today()?cur.start:today()).slice(0,7);
+ const ov=document.createElement('div');ov.className='ov';document.body.appendChild(ov);
+ const close=()=>ov.remove(),pad=n=>String(n).padStart(2,'0'),t=today();
+ const paint=()=>{const[y,m]=V.split('-').map(Number),first=(new Date(Date.UTC(y,m-1,1)).getUTCDay()+6)%7,nd=new Date(Date.UTC(y,m,0)).getUTCDate();
+  let cells='<i></i>'.repeat(first);
+  for(let d=1;d<=nd;d++){const s=`${y}-${pad(m)}-${pad(d)}`,on=s==P||R.some(r=>s>=r.a&&s<=r.b);cells+=`<button type="button" data-d="${s}" class="cd${on?' on':''}${s==t?' hoy':''}">${d}</button>`}
+  const mes=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][m-1]+' '+y,n=outDays({start:cur.start,out:R});
+  ov.innerHTML=`<div class="dg"><div class="dt">Días fuera</div><div class="mut ds">${P?'Ahora toca el <b>último día</b>.':'Toca el <b>primer día</b> y luego el último. Solo se anota, no cambia los cálculos.'}</div>
+<div class="cn"><button type="button" class="b g" data-mv="-1">‹</button><b>${mes[0].toUpperCase()+mes.slice(1)}</b><button type="button" class="b g" data-mv="1">›</button></div>
+<div class="cg cw"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="cg">${cells}</div>
+<div class="rl">${R.length?R.map((r,i)=>`<div class="ab"><span>${fd(r.a)} → ${fd(r.b)} · ${dias(diff(r.a,r.b)+1)}</span><button type="button" class="ib" data-x="${i}" aria-label="Quitar">✕</button></div>`).join(''):'<span class="mut">Aún no hay fechas.</span>'}</div>
+<div class="tt">Fuera hasta hoy: <b>${dias(n)}</b></div>
+<div class="row"><button type="button" data-no="1">Cancelar</button><button type="button" class="sv" data-ok="1">Guardar</button></div></div>`};
+ ov.onclick=async e=>{if(e.target==ov)return close();const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.d){const s=b.dataset.d;if(!P)P=s;else{R.push(s<P?{a:s,b:P}:{a:P,b:s});P=null}return paint()}
+  if(b.dataset.x){R.splice(+b.dataset.x,1);return paint()}
+  if(b.dataset.mv){const[y,m]=V.split('-').map(Number),z=new Date(Date.UTC(y,m-1+ +b.dataset.mv,1));V=z.toISOString().slice(0,7);return paint()}
+  if(b.dataset.no)return close();
+  if(b.dataset.ok){const n=structuredClone(it);n.cycles[n.cycles.length-1].out=R;await save(n);close();render()}};
+ paint()}
 function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.name,actions(it))+card(it,'div');
  if(it.desc)h+=sec(I.cal,'Descripción',esc(it.desc));
  const u=UNITS[cur.unit]||UNITS.kg;
- h+=fin?sec(I.his,'Terminado',`Partió el <b>${fd(cur.start)}</b><br>Terminó el <b>${fd(cur.end)}</b><br>Duró <b>${dias(cur.total)}</b>`):sec(I.his,'Ciclo actual',`Partió el <b>${fd(cur.start)}</b><br>Llevas <b>${dias(cur.total)}</b>${cur.qty?`<br>Cantidad: <b>${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit}</b>`:''}${cur.price?`<br>${SUP(it)&&PP(it)?'Total pagado':'Precio'}: <b>${$$(cur.price)}</b>${SUP(it)&&PP(it)?` (anterior ${$$(PP(it))})`:''}${cur.deal?' <span class="tag">En oferta</span>':''}`:''}`);
+ h+=fin?sec(I.his,'Terminado',`Partió el <b>${fd(cur.start)}</b><br>Terminó el <b>${fd(cur.end)}</b><br>Duró <b>${dias(cur.total)}</b>`):sec(I.his,'Ciclo actual',`Partió el <b>${fd(cur.start)}</b><br>Llevas <b>${dias(cur.total)}</b>${fueraTxt(cur)}${cur.qty?`<br>Cantidad: <b>${num(cur.qty,2)} ${cur.unit=='un'?'unidades':cur.unit}</b>`:''}${cur.price?`<br>${SUP(it)&&PP(it)?'Total pagado':'Precio'}: <b>${$$(cur.price)}</b>${SUP(it)&&PP(it)?` (anterior ${$$(PP(it))})`:''}${cur.deal?' <span class="tag">En oferta</span>':''}`:''}`+`</div><button class="b g" data-a="out">Días fuera${cur.fuera>0?': '+num(cur.fuera):''}</button><div>`);
  const b=done[done.length-1],a=done[done.length-2];
  if(b&&!fin&&cur.start<=today())h+=curAnalysis(b,cur);
  if(!b)h+=sec(I.tr,'Análisis','Aún no hay con qué comparar. El análisis aparece cuando termines este ciclo.');
  else if(!a)h+=sec(I.tr,'Análisis',(fin?'Tienes un solo ciclo terminado. La comparación aparece cuando empieces y termines otro.':'Ya tienes un ciclo terminado. La comparación completa aparece cuando termines el actual.'));
  else{const v=verdict(a,b);h+=`<div class="k v" style="--vc:${v.color}"><b class="t">${v.t}</b><div class="p">${esc(v.s)}</div></div>`}
  if(b){const L=(n,f)=>`${n}: ${f(b)}`+(a?`<br>Anterior: ${f(a)}`:'');
-  h+=sec(I.calc,'Cuánto duró',L('Último',c=>`<b>${dias(c.total)}</b>${c.qty?` (${num(c.qty,2)} ${c.unit})`:''}`));
+  h+=sec(I.calc,'Cuánto duró',L('Último',c=>`<b>${dias(c.total)}</b>${c.qty?` (${num(c.qty,2)} ${c.unit})`:''}${c.fuera>0?` · ${num(c.fuera)} fuera de casa`:''}`));
   if(SUP(it)){const n=it.cycles.length,x=it.cycles[n-1],y=it.cycles[n-2];if(x?.price>0&&y?.price>0){const d=x.price-y.price,pc=Math.abs(d/y.price*100);h+=sec(I.calc,'Total de la compra',`Último: <b>${$$(x.price)}</b>${x.deal?' <span class="tag">En oferta</span>':''}<br>Anterior: <b>${$$(y.price)}</b>${y.deal?' <span class="tag">En oferta</span>':''}<br>`+(d==0?'Igual que el anterior.':`Diferencia: <b>${d>0?'+':'-'}${$$(Math.abs(d))}</b> (${num(pc,1)}% ${d>0?'más':'menos'})`))}}
   if(b.price)h+=sec(I.tag,'Precio',(b.deal||a?.deal?'<span class="mut">Un ciclo en oferta no refleja el precio habitual.</span><br>':'')+L('Último',c=>c.price?`<b>${$$(c.price)}</b>${c.qty>0?` · <b>${$$(c.price/qb(c))} por ${UB(c).d}</b>`:''}${c.deal?' <span class="tag">En oferta</span>':''}`:'sin precio'));
   const pr=done.filter(c=>c.price>0&&c.home>0);
@@ -340,7 +363,7 @@ function valid(x){return x&&typeof x.id=='string'&&typeof x.name=='string'&&(x.p
 async function importar(f){if(!f)return;let d;try{d=JSON.parse(await f.text())}catch{return alert('Ese archivo no es un respaldo válido.')}
  if(d?.app!='contador-de-dias'||!Array.isArray(d.items)||!d.items.every(valid))return alert('Ese archivo no es un respaldo válido.');
  if(items.length&&!confirm(`Esto reemplaza tus ${items.length} contadores actuales por los ${d.items.length} del respaldo. ¿Continuar?`))return;
- const clean=d.items.map(x=>({...x,sz:szOf(x),zm:zmOf(x),tc:tcOf(x),tl:tlOf(x),dm:dmOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,deal:!!c.deal,away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
+ const clean=d.items.map(x=>({...x,sz:szOf(x),zm:zmOf(x),tc:tcOf(x),tl:tlOf(x),dm:dmOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,deal:!!c.deal,out:(Array.isArray(c.out)?c.out:[]).filter(r=>r&&okDate(r.a)&&okDate(r.b)&&r.a<=r.b).map(r=>({a:r.a,b:r.b})),away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
  try{await write(s=>{s.clear();clean.forEach(x=>s.put(x))})}catch(e){return alert('No se pudo importar: '+e)}
  if(d.tam in HS){TAM=d.tam;try{localStorage.setItem('contador-tam',TAM)}catch{}}if(d.letras&&typeof d.letras=='object'){for(const k in LT)if(d.letras[k] in LS[k])LT[k]=d.letras[k];try{localStorage.setItem('contador-letras',JSON.stringify(LT))}catch{}}items=clean;setPend(0);alert('Respaldo importado.');history.back()}
 
@@ -365,6 +388,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'tam':TAM=d.v;try{localStorage.setItem('contador-tam',TAM)}catch{}return render();
   case'nophoto':F.photo='';return paintForm();
   case'save':return saveForm();
+  case'out':return openOut(it);
   case'edit':return go('editar/'+it.id);
   case'del':if(confirm(`¿Eliminar "${it.name}" con todo su historial? No se puede deshacer.`)){await write(s=>s.delete(it.id));items=items.filter(x=>x.id!=it.id);setPend(pend()+1);go('')}return;
   case'close':if(parts(it).cur.start>today())return alert('Este ciclo todavía no parte.');return go('cerrar/'+it.id);
