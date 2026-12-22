@@ -232,8 +232,12 @@ function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.nam
   {const fm={};[...done,...(fin?[]:[cur])].filter(c=>c.price>0&&c.qty>0&&BU(c.unit)==BU(b.unit)).forEach(c=>fm[qb(c)]=c.price/qb(c));
    const fs=Object.entries(fm).sort((x,y)=>x[1]-y[1]),f=q=>`El de <b>${num(+q,3)} ${BU(b.unit)}</b>`;
    if(fs.length>1)h+=sec(I.star,'Qué formato te conviene',fs[0][1]==fs[fs.length-1][1]?'Todos te salen igual por '+UB(b).d+'.':`${f(fs[0][0])} es el más barato por ${UB(b).d} (${$$(fs[0][1])}).`+fs.slice(1).filter(x=>x[1]>fs[0][1]).map(x=>`<br>${f(x[0])} te sale ${$$(x[1]-fs[0][1])} más caro por ${UB(b).d}.`).join(''))}
-  if(!fin){const tg=target(b,cur),end=add(cur.start,tg+cur.away);
-  h+=sec(I.cal,'Cuándo comprar de nuevo',(end<today()?`Según el ciclo anterior, este ya debería estar por acabarse (fecha estimada: <b>${fd(end)}</b>).`:`Al ritmo del ciclo anterior, te duraría hasta el <b>${fd(end)}</b>.`)+`</div>${gcal('Comprar '+it.name,end<today()?today():end)}<div>`)}
+  if(!fin){const can=sameQ(b,cur)&&b.home>0,dly=can?qb(b)/b.home:0,bu=BU(b.unit),ux=UB(b),ds=can?Math.max(1,Math.round(qb(cur)/dly)):target(b,cur),end=add(cur.start,ds+cur.away),rest=diff(today(),end);
+   let t='';
+   if(can){const sm=bu!='un'&&dly<1,v=sm?dly*ux.f:dly;t+=`Consumes ≈ <b>${num(v,v<10?1:0)} ${sm?ux.sub:bu} al día</b> (ciclo anterior: ${num(b.qty,2)} ${b.unit} en ${dias(b.home)}).<br>`}
+   const pre=can?'Según tu consumo':'Al ritmo del ciclo anterior';
+   t+=end<today()?`${pre}, ya debería haberse acabado (el <b>${fd(end)}</b>). Te conviene comprar ya.`:`${pre}, te duraría hasta el <b>${fd(end)}</b> (${rest==0?'hoy':rest==1?'mañana':'en '+dias(rest)}).`;
+  h+=sec(I.cal,'Cuándo comprar de nuevo',t+`</div>${gcal('Comprar '+it.name,end<today()?today():end)}<div>`)}
   if(done.length<3)h+=sec(I.star,'Tu récord',`Aparece cuando tengas 3 ciclos terminados. Llevas ${done.length}.`);
   else{const val=c=>c.home,s=done.map((c,i)=>({c,i})).sort((x,y)=>val(y.c)-val(x.c)),d=x=>`ciclo ${x.i+1} (${dias(x.c.home)})`;
    h+=sec(I.star,'Tu récord',`El que más te rindió: <b>${d(s[0])}</b><br>El que menos: <b>${d(s[s.length-1])}</b>`)}
