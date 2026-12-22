@@ -109,7 +109,7 @@ const card=(it,tagName='button')=>{const v=view(it),z=szOf(it);return`<${tagName
 const sec=(i,t,b)=>`<div class="k"><div class="h">${i}${t}</div><div class="p">${b}</div></div>`;
 
 // ---- navegación
-let tab='ant', cat='Todos';
+let tab='ant', cat='Todos', selG='';
 const go=h=>{location.hash=h};
 const head=(t,right='')=>`<div class="top"><button class="ib" data-a="back" aria-label="Volver">${I.back}</button><div class="ti">${esc(t)}</div>${right}</div>`;
 function render(){const [p,id]=location.hash.slice(1).split('/'),it=items.find(x=>x.id==id);
@@ -135,9 +135,14 @@ function lineaGraf(L){
  L.forEach((o,i)=>{const x=X0+GAP/2+i*GAP+(-4),y=Y(o.v);pts.push(x+','+y);
   if(o.x.photo)defs+=`<clipPath id="lc${i}"><circle cx="${x}" cy="${y}" r="15"/></clipPath>`});
  const dots=L.map((o,i)=>{const x=X0+GAP/2+i*GAP-4,y=Y(o.v),f=o.x.photo?`<image href="${o.x.photo}" x="${x-15}" y="${y-15}" width="30" height="30" preserveAspectRatio="xMidYMid slice" clip-path="url(#lc${i})"/>`:`<circle cx="${x}" cy="${y}" r="15" fill="${COL[i%COL.length]}"/>`;
-  return`<a href="#ver/${esc(String(o.x.id))}" style="cursor:pointer">${f}<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="var(--tx)" stroke-width="2"/><text x="${x}" y="${y-21}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">${o.v}</text></a>`}).join('');
- return`<div class="k"><div class="h">${I.pie}Días por contador en línea</div><p class="mut" style="margin:0 0 8px;font-size:13px">Todos los contadores a la vez, del que menos días lleva al que más. Toca uno para abrirlo.</p>
-<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Días por contador en línea"><defs>${defs}</defs>${g}<polyline points="${pts.join(' ')}" fill="none" stroke="var(--btn)" stroke-width="2.5" stroke-linejoin="round"/>${dots}</svg></div></div>`}
+  const on=String(o.x.id)==selG;return`<a data-g="${esc(String(o.x.id))}" style="cursor:pointer">${f}<circle cx="${x}" cy="${y}" r="${on?17:15}" fill="none" stroke="${on?'var(--red)':'var(--tx)'}" stroke-width="${on?4:2}"/><text x="${x}" y="${y-21}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">${o.v}</text></a>`}).join('');
+ return`<div class="k"><div class="h">${I.pie}Días por contador en línea</div><p class="mut" style="margin:0 0 8px;font-size:13px">Todos los contadores a la vez, del que menos días lleva al que más. Toca uno para ver su información.</p>
+<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Días por contador en línea"><defs>${defs}</defs>${g}<polyline points="${pts.join(' ')}" fill="none" stroke="var(--btn)" stroke-width="2.5" stroke-linejoin="round"/>${dots}</svg></div>${panelG(L)}</div>`}
+function panelG(L){
+ const o=L.find(o=>String(o.x.id)==selG);if(!o)return'';const x=o.x,th=x.photo?`<img src="${x.photo}" alt="" style="width:48px;height:48px;border-radius:12px;object-fit:cover;flex:none">`:`<span style="width:48px;height:48px;border-radius:12px;flex:none;background:var(--in)"></span>`;
+ let r=`<div class="gr"><span>Días en total</span><b>${dias(o.v)}</b></div>`;
+ if(x.type=='cmp'){const cs=x.cycles.map(cyc);cs.forEach((c,i)=>{if(c.start>today())return;r+=`<div class="gr"><span>${c.end?'Ciclo '+(i+1):'Ciclo actual'}</span><b>${dias(c.total)}</b></div>`});const f=cs.reduce((a,c)=>a+c.fuera,0);if(f>0)r+=`<div class="gr"><span>Fuera de casa</span><b>${dias(f)}</b></div>`}
+ return`<div class="gp2"><div style="display:flex;align-items:center;gap:12px">${th}<div style="min-width:0"><div style="font-weight:700;font-size:16px">${x.name?esc(x.name):'Sin nombre'}</div><div class="mut" style="font-size:13px">${esc(x.cat||'')}${x.type=='cmp'?'':' · solo avanzar'}</div></div></div>${r}<button class="b g" data-id="${esc(String(x.id))}">Abrir ficha</button></div>`}
 function homeView(){const l=document.documentElement.dataset.t=='l';
  const list=items.map(it=>({it,v:view(it)})).filter(x=>(tab=='pro')==x.v.up&&(cat=='Todos'||x.it.cat==cat)).sort((a,b)=>tab=='pro'?a.v.n-b.v.n:b.v.n-a.v.n);
  app.innerHTML=`<div class="top"><img src="icon-192.png" alt=""><div class="ti">${esc(NAME)}<small>Versión ${APP_VERSION}</small></div>
@@ -411,10 +416,11 @@ async function importar(f){if(!f)return;let d;try{d=JSON.parse(await f.text())}c
  try{await write(s=>{s.clear();clean.forEach(x=>s.put(x))})}catch(e){return alert('No se pudo importar: '+e)}
  if(d.tam in HS){TAM=d.tam;try{localStorage.setItem('contador-tam',TAM)}catch{}}if(d.letras&&typeof d.letras=='object'){for(const k in LT)if(d.letras[k] in LS[k])LT[k]=d.letras[k];try{localStorage.setItem('contador-letras',JSON.stringify(LT))}catch{}}items=clean;setPend(0);alert('Respaldo importado.');history.back()}
 
-document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],[data-id],[data-tab],[data-cat],[data-type]');if(!el)return;
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],[data-id],[data-tab],[data-cat],[data-type],[data-g]');if(!el)return;
  const d=el.dataset,it=items.find(x=>x.id==location.hash.split('/')[1]);
  if(d.id){if(el.tagName=='BUTTON')go('ver/'+d.id);return}
- if(d.tab){tab=d.tab;return render()}
+ if(d.g){selG=selG==d.g?'':d.g;return render()}
+ if(d.tab){tab=d.tab;selG='';return render()}
  if(d.cat){cat=d.cat;return render()}
  if(d.type){F.type=d.type;return paintForm()}
  switch(d.a){
