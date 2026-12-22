@@ -48,6 +48,7 @@ async function save(it){try{await write(s=>s.put(it))}catch(e){alert('No se pudo
 
 // ---- cálculos
 function cyc(c){const end=c.end||today(),total=Math.max(0,diff(c.start,end));return{...c,total,away:0,home:total,fuera:outDays(c)}} // 'away' ya no se usa; 'fuera' solo se anota (rangos en c.out)
+function outAll(c){const seen=new Set(),last=c.end?add(c.end,-1):null;for(const r of c.out||[]){const a=r.a<c.start?c.start:r.a,b=last&&r.b>last?last:r.b;for(let d=a;d<=b;d=add(d,1))seen.add(d)}return seen.size}
 function outDays(c){const last=add(c.end||today(),-1),seen=new Set();for(const r of c.out||[]){const a=r.a<c.start?c.start:r.a,b=r.b>last?last:r.b;for(let d=a;d<=b;d=add(d,1))seen.add(d)}return seen.size}
 const fueraTxt=k=>k.fuera>0?`, ${num(k.fuera)} de ellos fuera de casa`:'';
 const BU=u=>UNITS[u]?.base||u,K=u=>UNITS[u]?.k||1,qb=c=>c.qty*K(c.unit),UB=c=>UNITS[BU(c.unit)]||UNITS.kg; // gramos se convierten a kilos
@@ -283,11 +284,11 @@ function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.nam
   {const fm={};[...done,...(fin?[]:[cur])].filter(c=>c.price>0&&c.qty>0&&BU(c.unit)==BU(b.unit)).forEach(c=>fm[qb(c)]=c.price/qb(c));
    const fs=Object.entries(fm).sort((x,y)=>x[1]-y[1]),f=q=>`El de <b>${num(+q,3)} ${BU(b.unit)}</b>`;
    if(fs.length>1)h+=sec(I.star,'Qué formato te conviene',fs[0][1]==fs[fs.length-1][1]?'Todos te salen igual por '+UB(b).d+'.':`${f(fs[0][0])} es el más barato por ${UB(b).d} (${$$(fs[0][1])}).`+fs.slice(1).filter(x=>x[1]>fs[0][1]).map(x=>`<br>${f(x[0])} te sale ${$$(x[1]-fs[0][1])} más caro por ${UB(b).d}.`).join(''))}
-  if(!fin){const can=sameQ(b,cur)&&b.home>0,dly=can?qb(b)/b.home:0,bu=BU(b.unit),ux=UB(b),ds=can?Math.max(1,Math.round(qb(cur)/dly)):target(b,cur),end=add(cur.start,ds+cur.away),rest=diff(today(),end);
+  if(!fin){const bh=b.home-b.fuera>0?b.home-b.fuera:b.home,fut=outAll(cur),can=sameQ(b,cur)&&bh>0,dly=can?qb(b)/bh:0,bu=BU(b.unit),ux=UB(b),ds=can?Math.max(1,Math.round(qb(cur)/dly)):bh,end=add(cur.start,ds+fut),rest=diff(today(),end);
    let t='';
-   if(can){const sm=bu!='un'&&dly<1,v=sm?dly*ux.f:dly;t+=`Consumes ≈ <b>${num(v,v<10?1:0)} ${sm?ux.sub:bu} al día</b> (ciclo anterior: ${num(b.qty,2)} ${b.unit} en ${dias(b.home)}).<br>`}
-   const pre=can?'Según tu consumo':'Al ritmo del ciclo anterior';
-   t+=end<today()?`${pre}, ya debería haberse acabado (el <b>${fd(end)}</b>). Te conviene comprar ya.`:`${pre}, te duraría hasta el <b>${fd(end)}</b> (${rest==0?'hoy':rest==1?'mañana':'en '+dias(rest)}).`;
+   if(can){const sm=bu!='un'&&dly<1,v=sm?dly*ux.f:dly;t+=b.fuera>0?`Consumes ≈ <b>${num(v,v<10?1:0)} ${sm?ux.sub:bu} al día en casa</b> (ciclo anterior: ${num(b.qty,2)} ${b.unit} en ${dias(bh)} en casa, ${num(b.fuera)} fuera).<br>`:`Consumes ≈ <b>${num(v,v<10?1:0)} ${sm?ux.sub:bu} al día</b> (ciclo anterior: ${num(b.qty,2)} ${b.unit} en ${dias(b.home)}).<br>`}
+   const pre=can?(b.fuera>0?'Según tu consumo en casa':'Según tu consumo'):'Al ritmo del ciclo anterior',sf=fut>0?`, contando ${dias(fut)} fuera`:'';
+   t+=end<today()?`${pre}, ya debería haberse acabado (el <b>${fd(end)}</b>${sf}). Te conviene comprar ya.`:`${pre}, te duraría hasta el <b>${fd(end)}</b> (${rest==0?'hoy':rest==1?'mañana':'en '+dias(rest)})${sf}.`;
   h+=sec(I.cal,'Cuándo comprar de nuevo',t)}
   if(done.length<3)h+=sec(I.star,'Tu récord',`Aparece cuando tengas 3 ciclos terminados. Llevas ${done.length}.`);
   else{const val=c=>c.home,s=done.map((c,i)=>({c,i})).sort((x,y)=>val(y.c)-val(x.c)),d=x=>`ciclo ${x.i+1} (${dias(x.c.home)})`;
