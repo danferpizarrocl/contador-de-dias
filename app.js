@@ -123,8 +123,9 @@ function render(){const [p,id]=location.hash.slice(1).split('/'),it=items.find(x
  if(p=='ciclo'&&it)return cycForm(it,+location.hash.split('/')[2]);
  if(p=='herramientas')return tools();
  homeView()}
+const diasDe=x=>x.type=='cmp'?x.cycles.reduce((a,c)=>a+Math.max(0,cyc(c).total),0):(()=>{const v=view(x);return v.up?0:Math.max(0,v.n)})();
 function gastoGraf(){
- const dd=x=>x.type=='cmp'?x.cycles.reduce((a,c)=>a+Math.max(0,cyc(c).total),0):(()=>{const v=view(x);return v.up?0:Math.max(0,v.n)})();
+ const dd=diasDe;
  const L=items.map(x=>({x,v:dd(x)})).filter(o=>o.v>0).sort((a,b)=>b.v-a.v),tot=L.reduce((a,o)=>a+o.v,0);
  if(!L.length)return`<div class="k"><div class="h">${I.pie}Días por contador</div><p class="mut">Aún no hay contadores con días. Cuando tengan días, aparecen aquí.</p></div>`;
  const COL=['#e8a33d','#4f8fe6','#58b368','#d9534f','#9b6fd1','#2bb3b3','#c9c27a','#e0709a'],R=78,r=38,cx=100,cy=100;
@@ -138,7 +139,17 @@ function gastoGraf(){
  const th=(o,i)=>o.x.photo?`<img src="${o.x.photo}" alt="" style="width:38px;height:38px;border-radius:10px;object-fit:cover;flex:none">`:`<span style="width:38px;height:38px;border-radius:10px;flex:none;background:${COL[i%COL.length]}"></span>`;
  const leg=L.map((o,i)=>`<button type="button" data-id="${o.x.id}" class="gl">${th(o,i)}<span class="gn">${o.x.name?esc(o.x.name):'Sin nombre'}</span><b>${dias(o.v)}</b><span class="mut gp">${Math.round(o.v/tot*100)}%</span></button>`).join('');
  return`<div class="k"><div class="h">${I.pie}Días por contador</div><p class="mut" style="margin:0 0 8px;font-size:13px">Cuántos días lleva cada contador, sumando todos sus ciclos. Cada trozo lleva la imagen del contador.</p>
-<div style="display:flex;justify-content:center"><svg viewBox="0 0 200 200" width="240" role="img" aria-label="Días por contador"><defs>${defs}</defs>${sl}</svg></div>${leg}</div>`}
+<div style="display:flex;justify-content:center"><svg viewBox="0 0 200 200" width="240" role="img" aria-label="Días por contador"><defs>${defs}</defs>${sl}</svg></div>${leg}</div>${lineaGraf(L)}`}
+function lineaGraf(L){
+ const COL=['#e8a33d','#4f8fe6','#58b368','#d9534f','#9b6fd1','#2bb3b3','#c9c27a','#e0709a'],mx=Math.max(...L.map(o=>o.v)),st=mx>200?100:mx>60?20:10,top=Math.ceil(mx/st)*st,X0=44,GAP=58,W=X0+L.length*GAP,T=34,B=170,H=B+14,Y=v=>B-(B-T)*v/top;
+ let defs='',g='',pts=[];
+ for(let t=0;t<=top;t+=top/4){g+=`<line x1="${X0-8}" x2="${W}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${X0-12}" y="${Y(t)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${Math.round(t)}</text>`}
+ L.forEach((o,i)=>{const x=X0+GAP/2+i*GAP+(-4),y=Y(o.v);pts.push(x+','+y);
+  if(o.x.photo)defs+=`<clipPath id="lc${i}"><circle cx="${x}" cy="${y}" r="15"/></clipPath>`});
+ const dots=L.map((o,i)=>{const x=X0+GAP/2+i*GAP-4,y=Y(o.v),f=o.x.photo?`<image href="${o.x.photo}" x="${x-15}" y="${y-15}" width="30" height="30" preserveAspectRatio="xMidYMid slice" clip-path="url(#lc${i})"/>`:`<circle cx="${x}" cy="${y}" r="15" fill="${COL[i%COL.length]}"/>`;
+  return`<a href="#ver/${esc(String(o.x.id))}" style="cursor:pointer">${f}<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="var(--tx)" stroke-width="2"/><text x="${x}" y="${y-21}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">${o.v}</text></a>`}).join('');
+ return`<div class="k"><div class="h">${I.pie}Días por contador en línea</div><p class="mut" style="margin:0 0 8px;font-size:13px">Todos los contadores a la vez, del que más días lleva al que menos. Toca uno para abrirlo.</p>
+<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Días por contador en línea"><defs>${defs}</defs>${g}<polyline points="${pts.join(' ')}" fill="none" stroke="var(--btn)" stroke-width="2.5" stroke-linejoin="round"/>${dots}</svg></div></div>`}
 function homeView(){const l=document.documentElement.dataset.t=='l';
  const list=items.map(it=>({it,v:view(it)})).filter(x=>(tab=='pro')==x.v.up&&(cat=='Todos'||x.it.cat==cat)).sort((a,b)=>tab=='pro'?a.v.n-b.v.n:b.v.n-a.v.n);
  app.innerHTML=`<div class="top"><img src="icon-192.png" alt=""><div class="ti">${esc(NAME)}<small>Versión ${APP_VERSION}</small></div>
