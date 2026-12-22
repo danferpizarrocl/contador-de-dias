@@ -14,7 +14,7 @@ const $$=x=>'$'+num(Math.round(x));
 const dias=n=>num(n)+(n==1?' día':' días');
 const P='fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 const ic=p=>`<svg width="22" height="22" viewBox="0 0 24 24" ${P} aria-hidden="true">${p}</svg>`;
-const I={back:ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+const I={bag:ic('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>'),back:ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
 cloud:ic('<path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/>'),
 calc:ic('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 13h2M14 13h2M8 17h2M14 17h2"/>'),
 cal:ic('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
@@ -125,7 +125,7 @@ function render(){const [p,id]=location.hash.slice(1).split('/'),it=items.find(x
 function homeView(){const l=document.documentElement.dataset.t=='l';
  const list=items.map(it=>({it,v:view(it)})).filter(x=>(tab=='pro')==x.v.up&&(cat=='Todos'||x.it.cat==cat)).sort((a,b)=>tab=='pro'?a.v.n-b.v.n:b.v.n-a.v.n);
  app.innerHTML=`<div class="top"><img src="icon-192.png" alt=""><div class="ti">${esc(NAME)}<small>Versión ${APP_VERSION}</small></div>
- <button class="ib" data-a="theme" aria-label="Cambiar tema">${l?I.moon:I.sun}</button><button class="ib" data-a="tools" aria-label="Respaldo">${I.cloud}</button><button class="ib" data-a="tools" aria-label="Calculadora">${I.calc}</button></div>
+ <button class="ib" data-a="outall" aria-label="Días fuera">${I.bag}</button><button class="ib" data-a="theme" aria-label="Cambiar tema">${l?I.moon:I.sun}</button><button class="ib" data-a="tools" aria-label="Respaldo">${I.cloud}</button><button class="ib" data-a="tools" aria-label="Calculadora">${I.calc}</button></div>
  <div class="tabs"><button data-tab="ant" class="${tab=='ant'?'on':''}">ANTERIORES</button><button data-tab="pro" class="${tab=='pro'?'on':''}">PRÓXIMOS</button></div>
  <div class="chips">${['Todos',...CATS].map(c=>`<button data-cat="${c}" class="${c==cat?'on':''}">${c}</button>`).join('')}</div>
  ${list.map(x=>card(x.it)).join('')||'<p class="p mut" style="text-align:center;padding:50px 30px">No hay contadores aquí.<br>Toca + para crear uno.</p>'}
@@ -209,6 +209,34 @@ function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home;
  const c=l>0?'#8d8d8d':'#4c9a2a';
  return sec(I.tr,'Análisis del ciclo actual',g)+`<div class="k v" style="--vc:${c}"><b class="t">${l>0?'Por ahora: todavía no lo iguala':'Por ahora: ya lo igualó o lo superó'}</b><div class="p">Es provisional: cambia mientras el ciclo avanza. El análisis completo sale cuando termines este ciclo.</div></div>`}
 const SUP=it=>it.cat=='Supermercado',PP=it=>{const y=it.cycles[it.cycles.length-2];return y?.price>0?y.price:0};
+function openOutAll(){const L=items.filter(x=>x.type=='cmp'&&x.cycles.length&&!x.cycles[x.cycles.length-1].end);
+ let R=null,P=null,V=today().slice(0,7),paso=1;const K=new Set(L.map(x=>x.id)),pad=n=>String(n).padStart(2,'0'),t=today();
+ const ov=document.createElement('div');ov.className='ov';document.body.appendChild(ov);const close=()=>ov.remove();
+ const rtxt=()=>R?`Del <b>${fd(R.a)}</b> al <b>${fd(R.b)}</b> · <b>${dias(diff(R.a,R.b)+1)}</b>`:'';
+ const paint=()=>{
+  if(paso==1){const[y,m]=V.split('-').map(Number),first=(new Date(Date.UTC(y,m-1,1)).getUTCDay()+6)%7,nd=new Date(Date.UTC(y,m,0)).getUTCDate();
+   let cells='<i></i>'.repeat(first);
+   for(let d=1;d<=nd;d++){const s=`${y}-${pad(m)}-${pad(d)}`,on=s==P||(R&&s>=R.a&&s<=R.b);cells+=`<button type="button" data-d="${s}" class="cd${on?' on':''}${s==t?' hoy':''}">${d}</button>`}
+   const mes=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][m-1]+' '+y;
+   ov.innerHTML=`<div class="dg"><div class="dt">¿Cuándo estuviste fuera?</div><div class="mut ds">Paso 1 de 2 · ${P?'Ahora toca el <b>último día</b>.':'Toca el <b>primer día</b> y luego el último.'}</div>
+<div class="cn"><button type="button" class="b g" data-mv="-1">‹</button><b>${mes[0].toUpperCase()+mes.slice(1)}</b><button type="button" class="b g" data-mv="1">›</button></div>
+<div class="cg cw"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="cg">${cells}</div>
+<div class="tt">${R?rtxt():'<span class="mut">Aún no eliges fechas.</span>'}</div>
+<div class="row"><button type="button" data-no="1">Cancelar</button><button type="button" class="sv" data-next="1"${R?'':' disabled style="opacity:.45"'}>Siguiente</button></div></div>`}
+  else if(paso==2){ov.innerHTML=`<div class="dg"><div class="dt">¿A cuáles lo aplico?</div><div class="mut ds">Paso 2 de 2 · ${rtxt()}.<br>Solo contadores de comparación con ciclo en curso.</div>
+<div>${L.length?L.map(x=>`<button type="button" class="ck${K.has(x.id)?' on':''}" data-k="${x.id}"><i>${K.has(x.id)?'✓':''}</i>${x.name}</button>`).join(''):'<span class="mut">No hay contadores de comparación con ciclo en curso.</span>'}</div>
+<div class="row"><button type="button" data-back="1">Atrás</button><button type="button" class="sv" data-ok="1"${K.size?'':' disabled style="opacity:.45"'}>Aplicar a ${K.size}</button></div></div>`}
+  else ov.innerHTML=`<div class="dg"><div class="dt">Listo</div><div class="ds">Días fuera (${fd(R.a)} → ${fd(R.b)}) anotados en <b>${K.size}</b> ${K.size==1?'contador':'contadores'}.</div><div class="row"><button type="button" class="sv" data-fin="1">Cerrar</button></div></div>`};
+ ov.onclick=async e=>{if(e.target==ov&&paso<3)return close();const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.d){const s=b.dataset.d;if(!P){P=s;R=null}else{R=s<P?{a:s,b:P}:{a:P,b:s};P=null}return paint()}
+  if(b.dataset.mv){const[y,m]=V.split('-').map(Number);V=new Date(Date.UTC(y,m-1+ +b.dataset.mv,1)).toISOString().slice(0,7);return paint()}
+  if(b.dataset.no)return close();
+  if(b.dataset.next){paso=2;return paint()}
+  if(b.dataset.back){paso=1;return paint()}
+  if(b.dataset.k){const k=b.dataset.k;K.has(k)?K.delete(k):K.add(k);return paint()}
+  if(b.dataset.ok){for(const id of K){const n=structuredClone(items.find(x=>x.id==id)),c=n.cycles[n.cycles.length-1];c.out=c.out||[];if(!c.out.some(r=>r.a==R.a&&r.b==R.b))c.out.push({a:R.a,b:R.b});await save(n)}paso=3;return paint()}
+  if(b.dataset.fin){close();render()}};
+ paint()}
 function openOut(it){const cur=it.cycles[it.cycles.length-1];if(!cur||cur.end)return;
  let R=(cur.out||[]).map(r=>({a:r.a,b:r.b})),P=null,V=(cur.start>today()?cur.start:today()).slice(0,7);
  const ov=document.createElement('div');ov.className='ov';document.body.appendChild(ov);
@@ -387,6 +415,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'tam':TAM=d.v;try{localStorage.setItem('contador-tam',TAM)}catch{}return render();
   case'nophoto':F.photo='';return paintForm();
   case'save':return saveForm();
+  case'outall':return openOutAll();
   case'out':e.target.closest('[data-a=out]')?.classList.add('on');return openOut(it);
   case'edit':return go('editar/'+it.id);
   case'del':if(confirm(`¿Eliminar "${it.name}" con todo su historial? No se puede deshacer.`)){await write(s=>s.delete(it.id));items=items.filter(x=>x.id!=it.id);setPend(pend()+1);go('')}return;
