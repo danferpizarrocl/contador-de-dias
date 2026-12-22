@@ -54,7 +54,7 @@ function parts(it){const all=it.cycles.map(cyc);return{done:all.filter(c=>c.end)
 function sameQ(a,b){return a.qty>0&&b.qty>0&&BU(a.unit)==BU(b.unit)}
 function target(prev,c){return sameQ(prev,c)&&rate(prev)?Math.round(rate(prev)*qb(c)):prev.home}
 function capsule(it){if(it.type!='cmp')return'';const{done,cur}=parts(it);if(cur.end||!done.length||cur.start>today())return'';
- const l=target(done[done.length-1],cur)-cur.home;if(l>10)return'';
+ const l=done[done.length-1].home-cur.home;if(l>10)return'';
  return l>0?`<span class="cap r">−${dias(l)}</span>`:l==0?'<span class="cap y">= igual</span>':`<span class="cap g">+${dias(-l)}</span>`}
 function runText(it){const{done,cur}=parts(it);if(cur.end||!done.length)return'';const prev=done[done.length-1],t=target(prev,cur),l=t-cur.home;
  if(l>5)return`Faltan ${dias(l)} para igualar el anterior (${t})`;
