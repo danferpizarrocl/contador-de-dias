@@ -252,7 +252,10 @@ function cycForm(it,i){const c=it.cycles[i];if(!c||!c.end)return go('ver/'+it.id
  <label>Unidad<select id="eunit">${Object.entries({kg:'Kilos',g:'Gramos',L:'Litros',ml:'Mililitros',un:'Unidades'}).map(([k,v])=>`<option value="${k}" ${k==c.unit?'selected':''}>${v}</option>`).join('')}</select></label>
  <label>Precio total en pesos (opcional)<input id="eprice" type="number" inputmode="numeric" min="0" value="${c.price||''}"></label>
  <label class="ck"><input type="checkbox" id="edeal" ${c.deal?'checked':''}>Lo encontré en oferta</label></div>
- <button class="b" data-a="doecyc" data-i="${i}">Guardar cambios</button>`}
+ <button class="b" data-a="doecyc" data-i="${i}">Guardar cambios</button>${it.cycles.length>1?`<div class="k"><div class="h">${I.del}Eliminar</div><div class="p mut">Quita solo este ciclo. Los demás se renumeran y el análisis se recalcula.</div><button class="b g" style="color:#ff5252" data-a="delcyc" data-i="${i}">Eliminar este ciclo</button></div>`:''}`}
+async function doDelCyc(it,i){const c=it.cycles[i];if(!c||!c.end||it.cycles.length<2)return;
+ if(!confirm(`¿Eliminar el ciclo ${i+1} de "${it.name}" (${fd(c.start)} → ${fd(c.end)})? No se puede deshacer.`))return;
+ const n=structuredClone(it);n.cycles.splice(i,1);await save(n);history.back()}
 async function doEditCyc(it,i){const s=$('#estart').value,e=$('#eend').value,n=structuredClone(it),c=n.cycles[i],oldEnd=c.end,nx=n.cycles[i+1];
  if(!s||!e)return alert('Completa las dos fechas.');
  if(e<s||e>today())return alert('La fecha de término debe estar entre el '+fd(s)+' y hoy.');
@@ -371,6 +374,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'newcyc':return go('nuevociclo/'+it.id);
   case'donew':return doNew(it);
   case'ecyc':return go('ciclo/'+it.id+'/'+d.i);
+  case'delcyc':return doDelCyc(it,+d.i);
   case'doecyc':return doEditCyc(it,+d.i);
   case'cut':if(confirm('¿Se cortó la racha? Se guarda este intento y el contador parte de cero hoy.')){const c=structuredClone(it);(c.tries=c.tries||[]).push({start:c.date,end:today()});c.date=today();await save(c);render()}return;
   case'later':later=true;return render();
