@@ -103,7 +103,7 @@ const LS={n:{p:15,m:19,g:26},d:{p:30,m:38,g:50},s:{p:11,m:13,g:17}};let LT={n:'m
 const szOf=it=>({h:HS[TAM],sn:LS.n[LT.n],sd:LS.d[LT.d],ss:LS.s[LT.s]});
 const TLV=[-40,-20,0,20,40],DMV=[0,20,40,65],near=(v,a)=>a.reduce((b,x)=>Math.abs(x-v)<Math.abs(b-v)?x:b);
 const seg=(a,items,extra='')=>`<div style="display:flex;gap:6px;margin-top:6px">${items.map(([v,t,on])=>`<button class="opt ${on?'on':''}" style="flex:1;margin:0;padding:10px 2px;text-align:center;font-size:12px;min-width:0" data-a="${a}" ${extra} data-v="${v}"><b>${t}</b></button>`).join('')}</div>`;
-const cardIn=(it,z,n,sub,up)=>`${it.name?`<div class="m" style="font-size:${z.sn}px">${esc(it.name)}</div>`:''}<div class="n" style="font-size:${z.sd}px">${n}</div>${sub?`${it.name?'<i></i>':''}<div class="s" style="font-size:${z.ss}px">${esc(sub)}</div>`:''}`;
+const cardIn=(it,z,n,sub,up)=>`${it.name&&!it.hn?`<div class="m" style="font-size:${z.sn}px">${esc(it.name)}</div>`:''}<div class="n" style="font-size:${z.sd}px">${n}</div>${sub?`${it.name&&!it.hn?'<i></i>':''}<div class="s" style="font-size:${z.ss}px">${esc(sub)}</div>`:''}`;
 const card=(it,tagName='button')=>{const v=view(it),z=szOf(it);return`<${tagName} class="c" style="${esc(bg(it))};${tx(it)};min-height:${z.h}px" data-id="${esc(it.id)}">${cardIn(it,z,v.up?(v.n?'Faltan '+dias(v.n):'Es hoy'):dias(v.n),v.sub)}${capsule(it)}</${tagName}>`};
 const sec=(i,t,b)=>`<div class="k"><div class="h">${i}${t}</div><div class="p">${b}</div></div>`;
 
@@ -150,6 +150,7 @@ function form(it){NXT=false;F={id:it?.id,type:it?.type||'cmp',photo:it?.photo||'
   <label>Oscurecer la foto de fondo</label>${seg('dm',[[0,'Nada'],[20,'Poco'],[40,'Medio'],[65,'Mucho']])}</div>
  <div class="k"><div class="h">${I.edit}Datos</div>
   <label>Nombre (opcional)<input id="name" value="${esc(it?.name||'')}" placeholder="Ej: Avena"></label>
+  <label class="ck"><input type="checkbox" id="hn" ${it?.hn?'checked':''}>Ocultar el nombre en la tarjeta</label>
   <label><span id="ldate"></span><input type="date" id="date" value="${esc((it?.type=='cmp'?c.start:it?.date)||today())}"></label>
   <label>Categoría<select id="cat">${CATS.map(x=>`<option ${x==(it?.cat||CATS[0])?'selected':''}>${x}</option>`).join('')}</select></label>
   <label>Descripción (opcional)<textarea id="desc" rows="2">${esc(it?.desc||'')}</textarea></label>
@@ -176,7 +177,7 @@ function paintForm(){document.querySelectorAll('[data-type]').forEach(b=>b.class
 async function saveForm(){const name=$('#name').value.trim(),date=$('#date').value;
  if(!date)return alert('Elige una fecha.');
  const old=items.find(x=>x.id==F.id),it=old?structuredClone(old):{id:crypto.randomUUID(),cycles:[]};
- Object.assign(it,{name,sz:{...F.sz},type:F.type,photo:F.photo,px:F.px,py:F.py,zm:F.zm,tc:F.tc,tl:F.tl,dm:F.dm,cat:$('#cat').value,desc:$('#desc').value.trim()});
+ Object.assign(it,{name,hn:$('#hn').checked,sz:{...F.sz},type:F.type,photo:F.photo,px:F.px,py:F.py,zm:F.zm,tc:F.tc,tl:F.tl,dm:F.dm,cat:$('#cat').value,desc:$('#desc').value.trim()});
  if(F.type=='cmp'){const d={start:date,qty:+$('#qty').value||0,unit:$('#unit').value,price:+$('#price').value||0,deal:$('#deal').checked},prev=it.cycles[it.cycles.length-2];
   const lc=it.cycles[it.cycles.length-1];if(lc?.end&&date>lc.end)return alert('La fecha de inicio no puede ser posterior al término de este ciclo ('+fd(lc.end)+').');
   if(prev&&date<prev.end)return alert('La fecha de inicio no puede ser anterior al término del ciclo pasado ('+fd(prev.end)+').');
@@ -209,7 +210,7 @@ function curAnalysis(prev,cur){const t=target(prev,cur),l=t-cur.home;
  const c=l>0?'#8d8d8d':'#4c9a2a';
  return sec(I.tr,'Análisis del ciclo actual',g)+`<div class="k v" style="--vc:${c}"><b class="t">${l>0?'Por ahora: todavía no lo iguala':'Por ahora: ya lo igualó o lo superó'}</b><div class="p">Es provisional: cambia mientras el ciclo avanza. El análisis completo sale cuando termines este ciclo.</div></div>`}
 const SUP=it=>it.cat=='Supermercado',PP=it=>{const y=it.cycles[it.cycles.length-2];return y?.price>0?y.price:0};
-function openOutAll(){const L=items.filter(x=>x.type=='cmp'&&x.cycles.length&&!x.cycles[x.cycles.length-1].end);
+function openOutAll(){const L=items.filter(x=>x.type=='cmp'&&x.cycles.length);
  let R=null,P=null,V=today().slice(0,7),paso=1;const K=new Set(L.map(x=>x.id)),pad=n=>String(n).padStart(2,'0'),t=today();
  const ov=document.createElement('div');ov.className='ov';document.body.appendChild(ov);const close=()=>ov.remove();
  const rtxt=()=>R?`Del <b>${fd(R.a)}</b> al <b>${fd(R.b)}</b> · <b>${dias(diff(R.a,R.b)+1)}</b>`:'';
@@ -223,8 +224,8 @@ function openOutAll(){const L=items.filter(x=>x.type=='cmp'&&x.cycles.length&&!x
 <div class="cg cw"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="cg">${cells}</div>
 <div class="tt">${R?rtxt():'<span class="mut">Aún no eliges fechas.</span>'}</div>
 <div class="row"><button type="button" data-no="1">Cancelar</button><button type="button" class="sv" data-next="1"${R?'':' disabled style="opacity:.45"'}>Siguiente</button></div></div>`}
-  else if(paso==2){ov.innerHTML=`<div class="dg"><div class="dt">¿A cuáles lo aplico?</div><div class="mut ds">Paso 2 de 2 · ${rtxt()}.<br>Solo contadores de comparación con ciclo en curso.</div>
-<div>${L.length?L.map(x=>`<button type="button" class="ck${K.has(x.id)?' on':''}" data-k="${x.id}"><i>${K.has(x.id)?'✓':''}</i>${x.name}</button>`).join(''):'<span class="mut">No hay contadores de comparación con ciclo en curso.</span>'}</div>
+  else if(paso==2){ov.innerHTML=`<div class="dg"><div class="dt">¿A cuáles lo aplico?</div><div class="mut ds">Paso 2 de 2 · ${rtxt()}.<br>Solo contadores de comparación (los de solo avanzar no salen).</div>
+<div>${L.length?L.map(x=>`<button type="button" class="dk${K.has(x.id)?' on':''}" data-k="${x.id}"><i>${K.has(x.id)?'✓':''}</i>${x.photo?`<img src="${x.photo}" alt="">`:'<span class="ph"></span>'}<span>${x.name?esc(x.name):'Sin nombre'}<small>${esc(x.cat||'')}${x.cycles[x.cycles.length-1].end?' · ciclo terminado':''}</small></span></button>`).join(''):'<span class="mut">No hay contadores de comparación con ciclo en curso.</span>'}</div>
 <div class="row"><button type="button" data-back="1">Atrás</button><button type="button" class="sv" data-ok="1"${K.size?'':' disabled style="opacity:.45"'}>Aplicar a ${K.size}</button></div></div>`}
   else ov.innerHTML=`<div class="dg"><div class="dt">Listo</div><div class="ds">Días fuera (${fd(R.a)} → ${fd(R.b)}) anotados en <b>${K.size}</b> ${K.size==1?'contador':'contadores'}.</div><div class="row"><button type="button" class="sv" data-fin="1">Cerrar</button></div></div>`};
  ov.onclick=async e=>{if(e.target==ov&&paso<3)return close();const b=e.target.closest('button');if(!b||b.disabled)return;
@@ -390,7 +391,7 @@ function valid(x){return x&&typeof x.id=='string'&&typeof x.name=='string'&&(x.p
 async function importar(f){if(!f)return;let d;try{d=JSON.parse(await f.text())}catch{return alert('Ese archivo no es un respaldo válido.')}
  if(d?.app!='contador-de-dias'||!Array.isArray(d.items)||!d.items.every(valid))return alert('Ese archivo no es un respaldo válido.');
  if(items.length&&!confirm(`Esto reemplaza tus ${items.length} contadores actuales por los ${d.items.length} del respaldo. ¿Continuar?`))return;
- const clean=d.items.map(x=>({...x,sz:szOf(x),zm:zmOf(x),tc:tcOf(x),tl:tlOf(x),dm:dmOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,deal:!!c.deal,out:(Array.isArray(c.out)?c.out:[]).filter(r=>r&&okDate(r.a)&&okDate(r.b)&&r.a<=r.b).map(r=>({a:r.a,b:r.b})),away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
+ const clean=d.items.map(x=>({...x,hn:!!x.hn,sz:szOf(x),zm:zmOf(x),tc:tcOf(x),tl:tlOf(x),dm:dmOf(x),px:+x.px||50,py:+x.py||50,cycles:(x.cycles||[]).map(c=>({...c,qty:+c.qty||0,price:+c.price||0,deal:!!c.deal,out:(Array.isArray(c.out)?c.out:[]).filter(r=>r&&okDate(r.a)&&okDate(r.b)&&r.a<=r.b).map(r=>({a:r.a,b:r.b})),away:(c.away||[]).map(w=>({days:w.days,kind:esc(w.kind)}))}))}));
  try{await write(s=>{s.clear();clean.forEach(x=>s.put(x))})}catch(e){return alert('No se pudo importar: '+e)}
  if(d.tam in HS){TAM=d.tam;try{localStorage.setItem('contador-tam',TAM)}catch{}}if(d.letras&&typeof d.letras=='object'){for(const k in LT)if(d.letras[k] in LS[k])LT[k]=d.letras[k];try{localStorage.setItem('contador-letras',JSON.stringify(LT))}catch{}}items=clean;setPend(0);alert('Respaldo importado.');history.back()}
 
