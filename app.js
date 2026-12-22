@@ -106,7 +106,6 @@ const seg=(a,items,extra='')=>`<div style="display:flex;gap:6px;margin-top:6px">
 const cardIn=(it,z,n,sub,up)=>`${it.name?`<div class="m" style="font-size:${z.sn}px">${esc(it.name)}</div>`:''}<div class="n" style="font-size:${z.sd}px">${n}</div>${sub?`${it.name?'<i></i>':''}<div class="s" style="font-size:${z.ss}px">${esc(sub)}</div>`:''}`;
 const card=(it,tagName='button')=>{const v=view(it),z=szOf(it);return`<${tagName} class="c" style="${esc(bg(it))};${tx(it)};min-height:${z.h}px" data-id="${esc(it.id)}">${cardIn(it,z,v.up?(v.n?'Faltan '+dias(v.n):'Es hoy'):dias(v.n),v.sub)}${capsule(it)}</${tagName}>`};
 const sec=(i,t,b)=>`<div class="k"><div class="h">${i}${t}</div><div class="p">${b}</div></div>`;
-const gcal=(title,date)=>`<a class="b g" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${date.replace(/-/g,'')}/${add(date,1).replace(/-/g,'')}">Agregar a Google Calendar</a>`;
 
 // ---- navegación
 let tab='ant', cat='Todos';
@@ -213,7 +212,7 @@ const SUP=it=>it.cat=='Supermercado',PP=it=>{const y=it.cycles[it.cycles.length-
 function openOut(it){const cur=it.cycles[it.cycles.length-1];if(!cur||cur.end)return;
  let R=(cur.out||[]).map(r=>({a:r.a,b:r.b})),P=null,V=(cur.start>today()?cur.start:today()).slice(0,7);
  const ov=document.createElement('div');ov.className='ov';document.body.appendChild(ov);
- const close=()=>ov.remove(),pad=n=>String(n).padStart(2,'0'),t=today();
+ const close=()=>{ov.remove();document.querySelector('[data-a=out]')?.classList.remove('on')},pad=n=>String(n).padStart(2,'0'),t=today();
  const paint=()=>{const[y,m]=V.split('-').map(Number),first=(new Date(Date.UTC(y,m-1,1)).getUTCDay()+6)%7,nd=new Date(Date.UTC(y,m,0)).getUTCDate();
   let cells='<i></i>'.repeat(first);
   for(let d=1;d<=nd;d++){const s=`${y}-${pad(m)}-${pad(d)}`,on=s==P||R.some(r=>s>=r.a&&s<=r.b);cells+=`<button type="button" data-d="${s}" class="cd${on?' on':''}${s==t?' hoy':''}">${d}</button>`}
@@ -260,7 +259,7 @@ function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.nam
    if(can){const sm=bu!='un'&&dly<1,v=sm?dly*ux.f:dly;t+=`Consumes ≈ <b>${num(v,v<10?1:0)} ${sm?ux.sub:bu} al día</b> (ciclo anterior: ${num(b.qty,2)} ${b.unit} en ${dias(b.home)}).<br>`}
    const pre=can?'Según tu consumo':'Al ritmo del ciclo anterior';
    t+=end<today()?`${pre}, ya debería haberse acabado (el <b>${fd(end)}</b>). Te conviene comprar ya.`:`${pre}, te duraría hasta el <b>${fd(end)}</b> (${rest==0?'hoy':rest==1?'mañana':'en '+dias(rest)}).`;
-  h+=sec(I.cal,'Cuándo comprar de nuevo',t+`</div>${gcal('Comprar '+it.name,end<today()?today():end)}<div>`)}
+  h+=sec(I.cal,'Cuándo comprar de nuevo',t)}
   if(done.length<3)h+=sec(I.star,'Tu récord',`Aparece cuando tengas 3 ciclos terminados. Llevas ${done.length}.`);
   else{const val=c=>c.home,s=done.map((c,i)=>({c,i})).sort((x,y)=>val(y.c)-val(x.c)),d=x=>`ciclo ${x.i+1} (${dias(x.c.home)})`;
    h+=sec(I.star,'Tu récord',`El que más te rindió: <b>${d(s[0])}</b><br>El que menos: <b>${d(s[s.length-1])}</b>`)}
@@ -342,10 +341,10 @@ async function doClose(it){const e=$('#end').value,s=$('#nstart').value,n=struct
  await save(n);history.back()}
 function detailRun(it){const v=view(it);let h=head(it.name,actions(it))+card(it,'div');
  if(it.desc)h+=sec(I.cal,'Descripción',esc(it.desc));
- if(v.up){const nd=nextDate(it);h+=sec(I.cal,'Fecha',`<b>${fd(nd)}</b><br>Repetición: ${REP[it.rep]}</div>${gcal(it.name,nd)}<div>`)}
+ if(v.up){const nd=nextDate(it);h+=sec(I.cal,'Fecha',`<b>${fd(nd)}</b><br>Repetición: ${REP[it.rep]}`)}
  else{h+=sec(I.his,'Cuánto llevas',`<b>${ymd(it.date,today())}</b><br>${num(Math.floor(v.n/7))} semanas completas<br>Desde el ${fd(it.date)}`);
   const goal=[7,30,60,90,120,150,180,270,365].find(x=>x>v.n)||(Math.floor(v.n/365)+1)*365,gd=add(it.date,goal);
-  h+=sec(I.star,'Próxima meta',`Llegas a <b>${dias(goal)}</b> el <b>${fd(gd)}</b>.<br>Te faltan ${dias(goal-v.n)}.</div>${gcal(it.name+': '+goal+' días',gd)}<div>`);
+  h+=sec(I.star,'Próxima meta',`Llegas a <b>${dias(goal)}</b> el <b>${fd(gd)}</b>.<br>Te faltan ${dias(goal-v.n)}.`);
   const t=it.tries||[],best=t.length?Math.max(...t.map(x=>diff(x.start,x.end))):null;
   h+=sec(I.tr,'Tus intentos',best===null?'Esta es tu <b>primera racha</b> y por ahora es tu récord. Si la cortas, aquí verás cuánto duró cada intento.':t.map((x,i)=>`Intento ${i+1}: <b>${dias(diff(x.start,x.end))}</b>`).join('<br>')+`<br>Actual: <b>${dias(v.n)}</b><br><br>`+(v.n>best?`Superaste tu mejor racha por ${dias(v.n-best)}.`:v.n==best?'Igualaste tu mejor racha.':`Tu mejor racha es de ${dias(best)}. Te faltan ${dias(best-v.n)} para igualarla.`));
   h+='<button class="b g" data-a="cut">Se cortó / Empezar de nuevo</button>'}
@@ -388,7 +387,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'tam':TAM=d.v;try{localStorage.setItem('contador-tam',TAM)}catch{}return render();
   case'nophoto':F.photo='';return paintForm();
   case'save':return saveForm();
-  case'out':return openOut(it);
+  case'out':e.target.closest('[data-a=out]')?.classList.add('on');return openOut(it);
   case'edit':return go('editar/'+it.id);
   case'del':if(confirm(`¿Eliminar "${it.name}" con todo su historial? No se puede deshacer.`)){await write(s=>s.delete(it.id));items=items.filter(x=>x.id!=it.id);setPend(pend()+1);go('')}return;
   case'close':if(parts(it).cur.start>today())return alert('Este ciclo todavía no parte.');return go('cerrar/'+it.id);
