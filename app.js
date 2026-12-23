@@ -111,7 +111,8 @@ const sec=(i,t,b)=>`<div class="k"><div class="h">${i}${t}</div><div class="p">$
 // ---- navegación
 let tab='ant', cat='Todos', selG='';
 const go=h=>{location.hash=h};
-const head=(t,right='')=>`<div class="top"><button class="ib" data-a="back" aria-label="Volver">${I.back}</button><div class="ti">${esc(t)}</div>${right}</div>`;
+let EMB=false;
+const head=(t,right='')=>EMB?`<div style="display:flex;align-items:center;gap:8px;margin:4px 0;padding:0 6px 0 16px"><div class="ti" style="flex:1;min-width:0">${esc(t)}</div>${right}</div>`:`<div class="top"><button class="ib" data-a="back" aria-label="Volver">${I.back}</button><div class="ti">${esc(t)}</div>${right}</div>`;
 function render(){const [p,id]=location.hash.slice(1).split('/'),it=items.find(x=>x.id==id);
  if(p=='nuevo')return form();
  if(p=='editar'&&it)return form(it);
@@ -137,12 +138,10 @@ function lineaGraf(L){
  const dots=L.map((o,i)=>{const x=X0+GAP/2+i*GAP-4,y=Y(o.v),f=o.x.photo?`<image href="${o.x.photo}" x="${x-15}" y="${y-15}" width="30" height="30" preserveAspectRatio="xMidYMid slice" clip-path="url(#lc${i})"/>`:`<circle cx="${x}" cy="${y}" r="15" fill="${COL[i%COL.length]}"/>`;
   const on=String(o.x.id)==selG;return`<a data-g="${esc(String(o.x.id))}" style="cursor:pointer">${f}<circle cx="${x}" cy="${y}" r="${on?17:15}" fill="none" stroke="${on?'var(--red)':'var(--tx)'}" stroke-width="${on?4:2}"/><text x="${x}" y="${y-21}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">${o.v}</text></a>`}).join('');
  return`<div class="k"><div class="h">${I.pie}Días por contador en línea</div><p class="mut" style="margin:0 0 8px;font-size:13px">Todos los contadores a la vez, del que menos días lleva al que más. Toca uno para ver su información.</p>
-<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Días por contador en línea"><defs>${defs}</defs>${g}<polyline points="${pts.join(' ')}" fill="none" stroke="var(--btn)" stroke-width="2.5" stroke-linejoin="round"/>${dots}</svg></div>${panelG(L)}</div>`}
+<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Días por contador en línea"><defs>${defs}</defs>${g}<polyline points="${pts.join(' ')}" fill="none" stroke="var(--btn)" stroke-width="2.5" stroke-linejoin="round"/>${dots}</svg></div></div>${panelG(L)}`}
 function panelG(L){
- const o=L.find(o=>String(o.x.id)==selG);if(!o)return'';const x=o.x,th=x.photo?`<img src="${x.photo}" alt="" style="width:48px;height:48px;border-radius:12px;object-fit:cover;flex:none">`:`<span style="width:48px;height:48px;border-radius:12px;flex:none;background:var(--in)"></span>`;
- let r=`<div class="gr"><span>Días en total</span><b>${dias(o.v)}</b></div>`;
- if(x.type=='cmp'){const cs=x.cycles.map(cyc);cs.forEach((c,i)=>{if(c.start>today())return;r+=`<div class="gr"><span>${c.end?'Ciclo '+(i+1):'Ciclo actual'}</span><b>${dias(c.total)}</b></div>`});const f=cs.reduce((a,c)=>a+c.fuera,0);if(f>0)r+=`<div class="gr"><span>Fuera de casa</span><b>${dias(f)}</b></div>`}
- return`<div class="gp2"><div style="display:flex;align-items:center;gap:12px">${th}<div style="min-width:0"><div style="font-weight:700;font-size:16px">${x.name?esc(x.name):'Sin nombre'}</div><div class="mut" style="font-size:13px">${esc(x.cat||'')}${x.type=='cmp'?'':' · solo avanzar'}</div></div></div>${r}<button class="b g" data-id="${esc(String(x.id))}">Abrir ficha</button></div>`}
+ const o=L.find(o=>String(o.x.id)==selG);if(!o)return'';let h='';EMB=true;try{h=o.x.type=='cmp'?detailCmp(o.x):detailRun(o.x)}finally{EMB=false}
+ return`<div class="gp2">${h}</div>`}
 function homeView(){const l=document.documentElement.dataset.t=='l';
  const list=items.map(it=>({it,v:view(it)})).filter(x=>(tab=='pro')==x.v.up&&(cat=='Todos'||x.it.cat==cat)).sort((a,b)=>tab=='pro'?a.v.n-b.v.n:b.v.n-a.v.n);
  app.innerHTML=`<div class="top"><img src="icon-192.png" alt=""><div class="ti">${esc(NAME)}<small>Versión ${APP_VERSION}</small></div>
@@ -318,7 +317,7 @@ function detailCmp(it){const{done,cur}=parts(it),fin=!!cur.end;let h=head(it.nam
  h+=`<div class="k"><div class="h">${I.his}Historial de ciclos</div>${it.cycles.map((c,i)=>({c,i})).reverse().map(({c,i})=>{const k=cyc(c);return`<div class="ab"><span>Ciclo ${i+1}: ${fd(c.start)} → ${c.end?fd(c.end):'en curso'} · ${dias(k.total)}${c.deal?' <span class="tag">En oferta</span>':''}</span>${c.end?`<button class="ib" data-a="ecyc" data-i="${i}" aria-label="Editar ciclo ${i+1}">${I.edit}</button>`:''}</div>`}).join('')}</div>`;
  h+=`<button class="b g" data-a="prevc">Agregar un ciclo anterior</button>
   ${fin?'<button class="b" data-a="newcyc">Empezar otro ciclo</button>':'<button class="b g" data-a="endat">Terminar en una fecha</button><button class="b" data-a="close">Se acabó / Empezar otro</button>'}`;
- app.innerHTML=h}
+ if(EMB)return h;app.innerHTML=h}
 function cycForm(it,i){const c=it.cycles[i];if(!c||!c.end)return go('ver/'+it.id);
  app.innerHTML=head('Editar ciclo '+(i+1)+': '+it.name)+`<div class="k"><div class="h">${I.cal}Fechas</div><label>Fecha de inicio<input type="date" id="estart" value="${c.start}" max="${today()}"></label>
  <label>Fecha de término<input type="date" id="eend" value="${c.end}" max="${today()}"></label></div>
@@ -398,7 +397,7 @@ function detailRun(it){const v=view(it);let h=head(it.name,actions(it))+card(it,
   const t=it.tries||[],best=t.length?Math.max(...t.map(x=>diff(x.start,x.end))):null;
   h+=sec(I.tr,'Tus intentos',best===null?'Esta es tu <b>primera racha</b> y por ahora es tu récord. Si la cortas, aquí verás cuánto duró cada intento.':t.map((x,i)=>`Intento ${i+1}: <b>${dias(diff(x.start,x.end))}</b>`).join('<br>')+`<br>Actual: <b>${dias(v.n)}</b><br><br>`+(v.n>best?`Superaste tu mejor racha por ${dias(v.n-best)}.`:v.n==best?'Igualaste tu mejor racha.':`Tu mejor racha es de ${dias(best)}. Te faltan ${dias(best-v.n)} para igualarla.`));
   h+='<button class="b g" data-a="cut">Se cortó / Empezar de nuevo</button>'}
- app.innerHTML=h}
+ if(EMB)return h;app.innerHTML=h}
 function tools(){const t=today();
  app.innerHTML=head('Herramientas')+`<div class="k"><div class="h">${I.img}Tamaño de las tarjetas</div><div class="p mut">Se aplica a todas las tarjetas a la vez.</div>${[['p','Pequeña'],['m','Mediana'],['g','Grande']].map(([k,n])=>`<button class="opt ${k==TAM?'on':''}" data-a="tam" data-v="${k}"><b>${n}</b><small>${HS[k]} px de alto</small></button>`).join('')}</div><div class="k"><div class="h">${I.img}Tamaño de las letras</div><div class="p mut">Se aplica a todos los contadores a la vez.</div>${[['n','Nombre'],['d','Días'],['s','Texto de abajo']].map(([k,n])=>`<div style="margin-top:12px"><b>${n}</b>${seg('ltam',[['p','Pequeño',LT[k]=='p'],['m','Mediano',LT[k]=='m'],['g','Grande',LT[k]=='g']],`data-k="${k}"`)}</div>`).join('')}</div><div class="k"><div class="h">${I.calc}Días entre dos fechas</div><label>Desde<input type="date" id="d1" value="${t}"></label><label>Hasta<input type="date" id="d2" value="${t}"></label><div id="r1" style="text-align:center;font-size:36px;padding-top:12px"></div></div>
  <div class="k"><div class="h">${I.cal}Fecha en X días</div><label>Sumar días a hoy<input type="number" id="dx" value="30"></label><div id="r2" style="text-align:center;font-size:28px;padding-top:12px"></div></div>
@@ -417,7 +416,7 @@ async function importar(f){if(!f)return;let d;try{d=JSON.parse(await f.text())}c
  if(d.tam in HS){TAM=d.tam;try{localStorage.setItem('contador-tam',TAM)}catch{}}if(d.letras&&typeof d.letras=='object'){for(const k in LT)if(d.letras[k] in LS[k])LT[k]=d.letras[k];try{localStorage.setItem('contador-letras',JSON.stringify(LT))}catch{}}items=clean;setPend(0);alert('Respaldo importado.');history.back()}
 
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],[data-id],[data-tab],[data-cat],[data-type],[data-g]');if(!el)return;
- const d=el.dataset,it=items.find(x=>x.id==location.hash.split('/')[1]);
+ const d=el.dataset,hid=location.hash.split('/')[1],it=items.find(x=>x.id==(hid||(tab=='gra'&&selG?selG:hid)));
  if(d.id){if(el.tagName=='BUTTON')go('ver/'+d.id);return}
  if(d.g){selG=selG==d.g?'':d.g;return render()}
  if(d.tab){tab=d.tab;selG='';return render()}
@@ -441,7 +440,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'outall':return openOutAll();
   case'out':e.target.closest('[data-a=out]')?.classList.add('on');return openOut(it);
   case'edit':return go('editar/'+it.id);
-  case'del':if(confirm(`¿Eliminar "${it.name}" con todo su historial? No se puede deshacer.`)){await write(s=>s.delete(it.id));items=items.filter(x=>x.id!=it.id);setPend(pend()+1);go('')}return;
+  case'del':if(confirm(`¿Eliminar "${it.name}" con todo su historial? No se puede deshacer.`)){await write(s=>s.delete(it.id));items=items.filter(x=>x.id!=it.id);selG='';setPend(pend()+1);go('');if(!hid)render()}return;
   case'close':if(parts(it).cur.start>today())return alert('Este ciclo todavía no parte.');return go('cerrar/'+it.id);
   case'doclose':return doClose(it);
   case'prevc':return go('anterior/'+it.id);
