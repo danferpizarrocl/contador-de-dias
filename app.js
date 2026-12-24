@@ -14,7 +14,7 @@ const $$=x=>'$'+num(Math.round(x));
 const dias=n=>num(n)+(n==1?' día':' días');
 const P='fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 const ic=p=>`<svg width="22" height="22" viewBox="0 0 24 24" ${P} aria-hidden="true">${p}</svg>`;
-const I={pie:ic('<path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>'),bag:ic('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>'),back:ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+const I={grid:ic('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),rows:ic('<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>'),pie:ic('<path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>'),bag:ic('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>'),back:ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
 cloud:ic('<path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/>'),
 calc:ic('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 13h2M14 13h2M8 17h2M14 17h2"/>'),
 cal:ic('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
@@ -109,7 +109,7 @@ const card=(it,tagName='button')=>{const v=view(it),z=szOf(it);return`<${tagName
 const sec=(i,t,b)=>`<div class="k"><div class="h">${i}${t}</div><div class="p">${b}</div></div>`;
 
 // ---- navegación
-let tab='ant', cat='Todos', selG='';
+let tab='ant', cat='Todos', selG='', VISTA='l';try{VISTA=localStorage.getItem('contador-vista')=='g'?'g':'l'}catch{}
 const go=h=>{location.hash=h};
 let EMB=false;
 const head=(t,right='')=>EMB?`<div style="display:flex;align-items:center;gap:8px;margin:4px 0;padding:0 6px 0 16px"><div class="ti" style="flex:1;min-width:0">${esc(t)}</div>${right}</div>`:`<div class="top"><button class="ib" data-a="back" aria-label="Volver">${I.back}</button><div class="ti">${esc(t)}</div>${right}</div>`;
@@ -142,13 +142,14 @@ function lineaGraf(L){
 function panelG(L){
  const o=L.find(o=>String(o.x.id)==selG);if(!o)return'';let h='';EMB=true;try{h=o.x.type=='cmp'?detailCmp(o.x):detailRun(o.x)}finally{EMB=false}
  return`<div class="gp2">${h}</div>`}
+const gcard=it=>{const v=view(it);return`<button class="c q" style="${esc(bg(it))};${tx(it)}" data-id="${esc(it.id)}">${v.up?(v.n?`<div class="s">Faltan</div><div class="n">${dias(v.n)}</div>`:'<div class="n">Es hoy</div>'):`<div class="n">${dias(v.n)}</div>`}</button>`};
 function homeView(){const l=document.documentElement.dataset.t=='l';
  const list=items.map(it=>({it,v:view(it)})).filter(x=>(tab=='pro')==x.v.up&&(cat=='Todos'||x.it.cat==cat)).sort((a,b)=>tab=='pro'?a.v.n-b.v.n:b.v.n-a.v.n);
  app.innerHTML=`<div class="top"><img src="icon-192.png" alt=""><div class="ti">${esc(NAME)}<small>Versión ${APP_VERSION}</small></div>
- <button class="ib" data-a="outall" aria-label="Días fuera">${I.bag}</button><button class="ib" data-a="theme" aria-label="Cambiar tema">${l?I.moon:I.sun}</button><button class="ib" data-a="tools" aria-label="Respaldo">${I.cloud}</button><button class="ib" data-a="tools" aria-label="Calculadora">${I.calc}</button></div>
+ ${tab=='gra'?'':`<button class="ib" data-a="vista" aria-label="${VISTA=='g'?'Ver como tarjetas':'Ver como cuadros'}">${VISTA=='g'?I.rows:I.grid}</button>`}<button class="ib" data-a="outall" aria-label="Días fuera">${I.bag}</button><button class="ib" data-a="theme" aria-label="Cambiar tema">${l?I.moon:I.sun}</button><button class="ib" data-a="tools" aria-label="Respaldo">${I.cloud}</button><button class="ib" data-a="tools" aria-label="Calculadora">${I.calc}</button></div>
  <div class="tabs"><button data-tab="ant" class="${tab=='ant'?'on':''}">ANTERIORES</button><button data-tab="pro" class="${tab=='pro'?'on':''}">PRÓXIMOS</button><button data-tab="gra" class="${tab=='gra'?'on':''}">GRÁFICOS</button></div>
  ${tab=='gra'?gastoGraf():`<div class="chips">${['Todos',...CATS].map(c=>`<button data-cat="${c}" class="${c==cat?'on':''}">${c}</button>`).join('')}</div>
- ${list.map(x=>card(x.it)).join('')||'<p class="p mut" style="text-align:center;padding:50px 30px">No hay contadores aquí.<br>Toca + para crear uno.</p>'}
+ ${(VISTA=='g'?(list.length?`<div class="gd">${list.map(x=>gcard(x.it)).join('')}</div>`:''):list.map(x=>card(x.it)).join(''))||'<p class="p mut" style="text-align:center;padding:50px 30px">No hay contadores aquí.<br>Toca + para crear uno.</p>'}
  <button class="fab" data-a="new" aria-label="Nuevo contador">+</button>`}`;
  backupUI()}
 
@@ -426,6 +427,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a],
   case'back':return history.length>1?history.back():go('');
   case'new':return go('nuevo');
   case'tools':return go('herramientas');
+  case'vista':VISTA=VISTA=='g'?'l':'g';try{localStorage.setItem('contador-vista',VISTA)}catch{}return render();
   case'theme':{const t=document.documentElement.dataset.t=='l'?'d':'l';document.documentElement.dataset.t=t;try{localStorage.setItem('contador-tema',t)}catch{}return render()}
   case'gal':return $('#fGal').click();
   case'cam':return $('#fCam').click();
