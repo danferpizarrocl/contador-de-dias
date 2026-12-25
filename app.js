@@ -142,7 +142,7 @@ function lineaGraf(L){
 function panelG(L){
  const o=L.find(o=>String(o.x.id)==selG);if(!o)return'';let h='';EMB=true;try{h=o.x.type=='cmp'?detailCmp(o.x):detailRun(o.x)}finally{EMB=false}
  return`<div class="gp2">${h}</div>`}
-const gcard=it=>{const v=view(it);return`<button class="c q" style="${esc(bg(it))};${tx(it)}" data-id="${esc(it.id)}">${v.up?(v.n?`<div class="s">Faltan</div><div class="n">${dias(v.n)}</div>`:'<div class="n">Es hoy</div>'):`<div class="n">${dias(v.n)}</div>`}</button>`};
+const gcard=it=>{const v=view(it);return`<button class="c q" style="${esc(bg(it))};${tx(it)}" data-id="${esc(it.id)}">${v.up?(v.n?`<div class="s">Faltan</div><div class="n">${dias(v.n)}</div>`:'<div class="n">Es hoy</div>'):`<div class="n">${dias(v.n)}</div>`}${capsule(it)}</button>`};
 function homeView(){const l=document.documentElement.dataset.t=='l';
  const list=items.map(it=>({it,v:view(it)})).filter(x=>(tab=='pro')==x.v.up&&(cat=='Todos'||x.it.cat==cat)).sort((a,b)=>tab=='pro'?a.v.n-b.v.n:b.v.n-a.v.n);
  app.innerHTML=`<div class="top"><img src="icon-192.png" alt=""><div class="ti">${esc(NAME)}<small>Versión ${APP_VERSION}</small></div>
